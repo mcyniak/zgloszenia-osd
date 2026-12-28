@@ -86,6 +86,11 @@
     return wynik;
   };
 
+  const POLA_C = ['producent', 'typ', 'technologia', 'mocZ', 'mocL', 'liczba', 'poj', 'spraw', 'lad', 'rozl', 'typFal', 'fazy'];
+  const pustyZalC = () => Object.fromEntries(POLA_C.map(k => [k, '']));
+  /* Każdy działający magazyn ma osobny Załącznik C, także przy kilku sztukach w jednej pozycji */
+  const magazyny = s => s.urzadzenia.flatMap(u => (u.rodzaj === 'magazyn' && u.status !== 'zdemontowany' ? Array(Math.min(20, Math.max(0, Math.floor(liczba(u.ile) || 0)))).fill(u.zalC || pustyZalC()) : []));
+
   const nowaSprawa = (profil = {}) => ({
     wersja: 1,
     klient: { typ: 'osoba', nazwa: '', id: '', kod: '', poczta: '', miejscowosc: '', ulica: '', nr: '', lokal: '', email: '', tel: '' },
@@ -95,7 +100,6 @@
     urzadzenia: [],
     liczenie: 'auto',
     integrator: { producent: '', typ: '' },
-    zalC: { producent: '', typ: '', technologia: '', mocZ: '', mocL: '', liczba: '', poj: '', spraw: '', lad: '', rozl: '', typFal: '', fazy: '' },
     zgl: { tryb: '3', nieruchomosc: 'nieruchomosc', dotyczy: [], termin: '', rozpoczecie: 'dostarczanie', prosument: 'tak', cel: 'Choice4', uwagi: '-', przerwyAw: false, przerwyPl: false, sprzedawca: '', sprzedawcaNazwa: '', postacEl: '' },
     kontakt: { nazwa: '', email: '', tel: '', ...(profil.kontakt || {}) },
     podpis: { miejscowosc: '', data: dzis(), forma: '' },
@@ -142,7 +146,7 @@
       { id: 'sep', grupa: 'skan', nazwa: 'Uprawnienia SEP instalatora' },
     ];
     const karta = (id, nazwa, plik, uwaga) => l.push({ id, grupa: 'karta', nazwa, plik, uwaga });
-    if (nowe('falownik')) karta('falownik', 'Falownik: karta katalogowa i certyfikat', 'falownik_karta_certyfikat', s.potw.ptpiree ? 'Certyfikat niekonieczny, falownik jest w wykazie PTPiREE.' : 'Mogą być dwa pliki.');
+    if (nowe('falownik')) karta('falownik', 'Falownik: karta katalogowa i certyfikat', 'falownik_karta_certyfikat', s.potw.ptpiree ? 'Certyfikat niekonieczny, falownik jest w wykazie PTPiREE.' : 'Certyfikat jest potrzebny, jeśli falownika nie ma w wykazie PTPiREE.');
     if (nowe('magazyn')) karta('magazyn', 'Magazyn energii: karta katalogowa', 'magazyn_karta');
     if (nowe('modul')) karta('modul', 'Moduły PV: karta katalogowa', 'moduly_karta');
     if (o.integrator) karta('integrator', 'Integrator: karta katalogowa', 'integrator_karta');
@@ -229,27 +233,28 @@
       const integ = O.katalog.integrator.find(x => taSama(x.typ, s.integrator.typ));
       if (integ?.maks && o.ileFal > integ.maks) U(2, 'integrator.typ', integ.typ + ' obsługuje do ' + integ.maks + ' falowników, w zgłoszeniu jest ' + o.ileFal);
     }
-    if (o.ileMag > 1) B(2, 'urzadzenia', 'Aplikacja obsługuje jeden magazyn. Każdy kolejny wymaga osobnego Załącznika C.');
-    if (o.ileMag === 1) {
-      const c = s.zalC;
-      for (const [p, n] of [['producent', 'producent'], ['typ', 'typ'], ['technologia', 'technologia'], ['typFal', 'typ falownika'], ['fazy', 'liczba faz falownika']]) wym(2, 'zalC.' + p, c[p], 'Załącznik C, ' + n);
+    s.urzadzenia.forEach((u, n) => {
+      if (u.rodzaj !== 'magazyn' || u.status === 'zdemontowany') return;
+      const c = u.zalC || pustyZalC(), sc = 'urzadzenia.' + n + '.zalC.';
+      for (const [p, n] of [['producent', 'producent'], ['typ', 'typ'], ['technologia', 'technologia'], ['typFal', 'typ falownika'], ['fazy', 'liczba faz falownika']]) wym(2, sc + p, c[p], 'Załącznik C, ' + n);
       for (const [p, n] of [['mocZ', 'moc zasobnika'], ['mocL', 'łączna moc'], ['liczba', 'liczba zasobników'], ['poj', 'pojemność'], ['spraw', 'sprawność'], ['lad', 'moc ładowania'], ['rozl', 'moc rozładowania']]) {
-        if (!(liczba(c[p]) > 0)) B(2, 'zalC.' + p, 'Załącznik C: podaj liczbę w polu „' + n + '”');
+        if (!(liczba(c[p]) > 0)) B(2, sc + p, 'Załącznik C: podaj liczbę w polu „' + n + '”');
       }
       const mz = liczba(c.mocZ) * liczba(c.liczba), ml = liczba(c.mocL);
-      if (mz > 0 && ml > 0 && Math.abs(mz - ml) > 0.1) U(2, 'zalC.mocL', 'Załącznik C: ' + c.liczba + ' × ' + c.mocZ + ' kW nie daje łącznej mocy ' + c.mocL + ' kW');
-      if (ml > 0 && Math.abs(ml - o.mag) > 0.001) U(2, 'zalC.mocL', 'Załącznik C: łączna moc różni się od mocy magazynu w tabeli (' + kw(o.mag) + ' kW)');
-      if (liczba(c.spraw) > 100) B(2, 'zalC.spraw', 'Sprawność nie może przekraczać 100%');
-      else if (liczba(c.spraw) === 90 && /ECS2900/.test(c.typ)) U(2, 'zalC.spraw', 'Karta ECS2900 podaje sprawność ponad 95%. 90% to głębokość rozładowania.');
-    }
+      if (mz > 0 && ml > 0 && Math.abs(mz - ml) > 0.1) U(2, sc + 'mocL', 'Załącznik C: ' + c.liczba + ' × ' + c.mocZ + ' kW nie daje łącznej mocy ' + c.mocL + ' kW');
+      if (ml > 0 && liczba(u.moc) > 0 && Math.abs(ml - liczba(u.moc)) > 0.001) U(2, sc + 'mocL', 'Załącznik C: łączna moc różni się od mocy magazynu w tabeli (' + kw(liczba(u.moc)) + ' kW)');
+      if (liczba(c.spraw) > 100) B(2, sc + 'spraw', 'Sprawność nie może przekraczać 100%');
+      else if (liczba(c.spraw) === 90 && /ECS2900/.test(c.typ)) U(2, sc + 'spraw', 'Karta ECS2900 podaje sprawność ponad 95%. 90% to głębokość rozładowania.');
+    });
     const dp = s.podpis.data || dzis();
     if (!s.potw.ptpiree) {
       for (const u of s.urzadzenia.filter(x => x.rodzaj === 'falownik' && x.status === 'nowy' && x.model)) {
         const f = O.katalog.falownik.find(x => x.id === u.model);
         if (!f) continue;
-        if (!f.cert) U(2, 'potw.ptpiree', f.model + ': brak certyfikatu w bibliotece. Sprawdź wykaz PTPiREE.');
+        if (!f.cert) U(2, 'potw.ptpiree', f.model + ': ' + (f.uwaga || 'brak certyfikatu w bibliotece. Sprawdź wykaz PTPiREE.'));
         else if (f.cert.wazny < dp) U(2, 'potw.ptpiree', f.model + ': certyfikat ' + f.cert.nr + ' stracił ważność ' + dataPL(f.cert.wazny) + '. Potrzebny nowszy lub wpis w wykazie PTPiREE.');
         else if (dni(dp, f.cert.wazny) <= 30) U(2, 'potw.ptpiree', f.model + ': certyfikat ' + f.cert.nr + ' wygasa ' + dataPL(f.cert.wazny) + '. Poszukaj nowszego lub sprawdź wykaz PTPiREE.');
+        else if (f.cert.oprogramowanie) U(2, 'potw.ptpiree', f.model + ': certyfikat ' + f.cert.nr + ' dotyczy oprogramowania ' + f.cert.oprogramowanie + '. Sprawdź wersję w falowniku.');
       }
     }
 
@@ -354,16 +359,15 @@
       'nr_certyfikatu': i.certOze, 'nr_upr_doz': i.dozor, 'nr_upr_eksp': i.eksploatacja, 'nr_upr_bud': i.budowlane,
     });
 
-    // Załącznik C
-    if (o.ileMag > 0) {
-      const c = s.zalC, p = v => String(v).replace('.', ',');
-      Object.assign(t, {
-        'Text9': '1', 'Text10': '1', 'Prod_zaso': c.producent, 'Typ_zasob': c.typ, 'Technologia_mag': c.technologia,
+    // Załączniki C: pierwszy na stronie 11, kolejne jako dodatkowe strony
+    const p = v => String(v).replace('.', ','), mag = magazyny(s);
+    const [pierwszy, ...dodatkoweC] = mag.map((c, n) => ({
+        'Text9': String(n + 1), 'Text10': String(mag.length), 'Prod_zaso': c.producent, 'Typ_zasob': c.typ, 'Technologia_mag': c.technologia,
         'Moc_znam': p(c.mocZ), 'Łączna_moc_mag': p(c.mocL), 'Liczba_zasob': p(c.liczba), 'Pojemność_mag': p(c.poj),
         'Znam_spraw': p(c.spraw), 'Max_moc_mag': p(c.lad), 'Max_moc_rozł': p(c.rozl),
         'Typ_falow_mag': c.typFal, 'Liczba_faz_falow': p(c.fazy), 'Miejscowość_magazyn': m, 'data40': d,
-      });
-    }
+    }));
+    Object.assign(t, pierwszy);
 
     // Skreślenia „*”. Gwiazdka na końcu klucza oznacza całą grupę pól:
     // Text14.* to słowa „wniosek/wnioskodawca”, Text15.* to „zgłoszenie/zgłaszający”.
@@ -376,8 +380,8 @@
     x['Text4'] = x['Text1'] = true; // „upoważnienie”, bo działamy na podstawie pełnomocnictwa
     if (s.podpis.forma) x[s.podpis.forma === 'm' ? 'Text7' : 'Text6'] = true;
     if (s.zgl.postacEl) x[s.zgl.postacEl === 'tak' ? 'Text29' : 'Text28'] = true; // część XIII
-    return { teksty: t, liczby: l, zaznacz: z, radio: r, skresl: x };
+    return { teksty: t, liczby: l, zaznacz: z, radio: r, skresl: x, dodatkoweC };
   };
 
-  Object.assign(O, { cyfry, liczba, kw, dataPL, dni, dzis, peselOk, nipOk, ppeOk, ppeKontrolna, DOTYCZY, STATUSY, dodajDni, termin, pustaBiblioteka, ustawKatalog, pelnomocnicy, zBiblioteki, nowaSprawa, adresKlienta, oblicz, zalaczniki, sprawdz, mapa });
+  Object.assign(O, { cyfry, liczba, kw, dataPL, dni, dzis, peselOk, nipOk, ppeOk, ppeKontrolna, DOTYCZY, STATUSY, dodajDni, termin, pustyZalC, magazyny, pustaBiblioteka, ustawKatalog, pelnomocnicy, zBiblioteki, nowaSprawa, adresKlienta, oblicz, zalaczniki, sprawdz, mapa });
 })(globalThis);

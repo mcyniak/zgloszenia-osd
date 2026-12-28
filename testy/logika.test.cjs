@@ -59,7 +59,12 @@ test('dwa falowniki wymagają integratora i jego karty', () => {
 
 test('terminy: 30 dni, certyfikat, SEP', () => {
   const s = O.przyklad();
+  assert.deepEqual(uwagi(s), []);
   s.potw.ptpiree = false;
+  assert.match(tekst(s, 'potw.ptpiree'), /LS260333GCC-0 dotyczy oprogramowania V1\.51/);
+  const b = O.pustaBiblioteka();
+  b.urzadzenia = [{ ...O.katalogBazowy.falownik[0], rodzaj: 'falownik', cert: { nr: 'STARY', wazny: '2026-12-31' } }];
+  O.ustawKatalog(b);
   s.podpis.data = '2026-12-28';
   s.zgl.termin = '2027-01-26';
   assert.ok(bledy(s).includes('zgl.termin'));
@@ -71,6 +76,7 @@ test('terminy: 30 dni, certyfikat, SEP', () => {
   assert.match(tekst(s, 'potw.ptpiree'), /stracił ważność/);
   s.instalator.wazneDo = '2026-01-01';
   assert.ok(bledy(s).includes('instalator.wazneDo'));
+  O.ustawKatalog(O.pustaBiblioteka());
 });
 
 test('brak pełnomocnictwa firmowego i moc ponad przyłączeniową to uwagi, nie błędy', () => {
@@ -109,6 +115,25 @@ test('PDF: pola, wybory i skreślenia', async () => {
   assert.ok(!f.getCheckBox('Check Box22').isChecked());
   const flaga = n => f.getTextField(n).acroField.getWidgets()[0].dict.get(PDFName.of('F')).asNumber();
   assert.deepEqual(['Text75', 'Text60', 'Text63', 'Text70', 'Text65'].map(flaga), [4, 6, 4, 6, 6]);
+});
+
+test('każdy magazyn dostaje własny Załącznik C', async () => {
+  const s = O.przyklad(), m = s.urzadzenia[2];
+  m.ile = '2';
+  s.urzadzenia.push({ ...m, ile: '1', opis: 'Magazyn INNY', moc: '2,9', zalC: { ...m.zalC, typ: 'INNY', mocL: '2,9', mocZ: '2,9', liczba: '1' } });
+  assert.deepEqual(bledy(s), []);
+  assert.equal(O.oblicz(s).mag, 14.5);
+  const mp = O.mapa(s);
+  assert.deepEqual([mp.teksty.Text9, mp.teksty.Text10, mp.dodatkoweC.length, mp.dodatkoweC[1].Text9, mp.dodatkoweC[1].Typ_zasob], ['1', '3', 2, '3', 'INNY']);
+  const { bajty } = await O.wypelnijPdf(s, szablon, font), d = await PDFDocument.load(bajty);
+  if (process.env.ZAPISZ_C) fs.writeFileSync(process.env.ZAPISZ_C, bajty);
+  assert.equal(d.getPageCount(), 13);
+  assert.equal(d.getForm().getTextField('Text10').getText(), '3');
+  s.urzadzenia[5].zalC.spraw = '';
+  assert.ok(bledy(s).includes('urzadzenia.5.zalC.spraw'));
+  s.urzadzenia = s.urzadzenia.filter(u => u.rodzaj !== 'magazyn');
+  assert.equal(O.mapa(s).teksty.Text9, undefined);
+  assert.equal((await PDFDocument.load((await O.wypelnijPdf(s, szablon, font)).bajty)).getPageCount(), 11);
 });
 
 test('zbyt długi tekst jest zgłaszany', async () => {

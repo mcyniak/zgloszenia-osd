@@ -4,11 +4,39 @@
   const lib = () => g.PDFLib;
 
   O.wypelnijPdf = async (stan, szablon, czcionka) => {
+    const m = O.mapa(stan), { doc, zaDlugie } = await wypelnijMape(m, szablon, czcionka);
+    for (const teksty of m.dodatkoweC) {
+      const c = await wypelnijMape({ teksty, liczby: {}, zaznacz: [], radio: {}, skresl: m.skresl }, szablon, czcionka);
+      zaDlugie.push(...c.zaDlugie);
+      const [strona] = await doc.copyPages(await tylkoZalC(c.doc), [0]);
+      doc.addPage(strona);
+    }
+    return { bajty: await doc.save({ updateFieldAppearances: false }), zaDlugie };
+  };
+
+  /* Zostawia samą stronę 11 z treścią wtopioną w stronę, bo pola o tych samych nazwach nie mogą się powtarzać */
+  const tylkoZalC = async doc => {
+    const { PDFName, PDFDocument } = lib(), form = doc.getForm(), strona = doc.getPage(10);
+    const naStronie = new Set((strona.node.Annots()?.asArray() || []).map(String));
+    for (const f of form.getFields()) {
+      const widgety = f.acroField.getWidgets(), refy = widgety.map(w => String(doc.context.getObjectRef(w.dict)));
+      const ukryte = widgety.every(w => ((w.dict.get(PDFName.of('F'))?.asNumber() || 0) & 2) !== 0);
+      if (ukryte || !refy.some(r => naStronie.has(r))) form.removeField(f);
+    }
+    // Pola wspólne z innymi stronami (skreślenia) spłaszczają się razem, potrzebna jest tylko strona 11
+    form.flatten({ updateFieldAppearances: false });
+    strona.node.delete(PDFName.of('Annots')); // treść jest już w stronie, zostałyby puste odwołania
+    const out = await PDFDocument.create();
+    out.addPage((await out.copyPages(doc, [10]))[0]);
+    return out;
+  };
+
+  const wypelnijMape = async (m, szablon, czcionka) => {
     const { PDFDocument, PDFName, PDFNumber, PDFHexString } = lib();
     const doc = await PDFDocument.load(szablon, { updateMetadata: false });
     doc.registerFontkit(g.fontkit);
     const font = await doc.embedFont(czcionka, { subset: false });
-    const form = doc.getForm(), m = O.mapa(stan), zaDlugie = [];
+    const form = doc.getForm(), zaDlugie = [];
 
     const wpisz = (nazwa, wartosc, surowa) => {
       const tekst = String(wartosc ?? '').trim();
@@ -40,7 +68,7 @@
       if (n.endsWith('*')) form.getFields().filter(f => f.getName().startsWith(n.slice(0, -1))).forEach(pokaz);
       else pokaz(form.getTextField(n));
     }
-    return { bajty: await doc.save({ updateFieldAppearances: false }), zaDlugie };
+    return { doc, zaDlugie };
   };
 
   const zaczyna = (b, ...sygn) => sygn.every((x, i) => b[i] === x);

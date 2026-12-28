@@ -52,6 +52,13 @@ button.odnosnik:hover { text-decoration: underline; }
 .wpisy li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 12px 0; border-top: 1px solid var(--linia); }
 .wpisy p { margin: 3px 0; }
 .stan { color: var(--cichy); font-size: 14px; }
+.pomoc { padding: 24px 28px; }
+.pomoc h2:not(:first-child) { margin-top: 24px; }
+.pomoc :is(li, p, dd) { max-width: 75ch; }
+.pomoc li { margin-bottom: 8px; }
+.pomoc dt { margin-top: 10px; font-weight: 600; }
+.pomoc dd { margin: 2px 0 0; }
+a { color: var(--akcent); }
 .pliki { display: inline-flex; flex-wrap: wrap; gap: 2px 10px; }
 .plik { display: inline-flex; align-items: center; }
 .plik button { min-height: 28px; padding: 2px 4px; font-size: 14px; white-space: normal; text-align: left; overflow-wrap: anywhere; }

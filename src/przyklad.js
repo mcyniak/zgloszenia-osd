@@ -26,8 +26,7 @@
       u('falownik', 'istniejacy', { opis: 'Falownik TEST 5.0', moc: 5 }, 1),
     ];
     Object.assign(s.integrator, { producent: 'Kensol', typ: 'Smart EMS' });
-    for (const [k, v] of Object.entries(mag.zalC)) s.zalC[k] = String(v).replace('.', v === mag.zalC.typ ? '.' : ',');
-    Object.assign(s.zalC, { typFal: 'hybrydowy', fazy: '3' });
+    s.urzadzenia[2].zalC = { ...O.pustyZalC(), ...Object.fromEntries(Object.entries(mag.zalC).map(([k, v]) => [k, typeof v === 'number' ? String(v).replace('.', ',') : v])), typFal: 'hybrydowy', fazy: '3' };
     s.zgl.dotyczy = ['Check Box23'];
     s.zgl.termin = new Date(Date.now() + 45 * 864e5).toISOString().slice(0, 10);
     Object.assign(s.podpis, { miejscowosc: 'Gęśle Małe', forma: 'k' });

@@ -13,6 +13,7 @@
   <nav class="menu" aria-label="Główne">
     <button type="button" data-ekran="sprawy">Sprawy</button>
     <button type="button" data-ekran="biblioteka">Biblioteka</button>
+    <button type="button" data-ekran="pomoc">Pomoc</button>
   </nav>
   <span id="folder-info"></span>
   <button type="button" id="nowa" class="glowny">Nowa sprawa</button>
@@ -53,6 +54,30 @@
 </div>
 
 <div id="ekran-biblioteka" class="ekran" hidden></div>
+
+<div id="ekran-pomoc" class="ekran" hidden>
+  <section class="blok pomoc">
+    <h2>Jedna sprawa krok po kroku</h2>
+    <ol>
+      <li><strong>Nowa sprawa.</strong> Otwórz skan „Dane do zgłoszenia” i przepisz dane klienta. Aplikacja wykryje większość literówek w PESEL i PPE, ale nazwisko, adres i e-mail porównaj ze skanem samodzielnie.</li>
+      <li><strong>Urządzenia.</strong> Wybierz modele z listy. Jeśli klient ma już fotowoltaikę, dodaj ją przyciskiem „Istniejąca instalacja PV”.</li>
+      <li><strong>Zgłoszenie i podpisy.</strong> Zaznacz, czego dotyczy zgłoszenie, i podaj termin co najmniej 30 dni po wysłaniu.</li>
+      <li><strong>Kontrola i pliki.</strong> Popraw błędy, przejrzyj uwagi i zapisz PDF. Wydrukuj go, zbierz podpisy i zeskanuj.</li>
+      <li><strong>Dodaj skany</strong> podpisanego zgłoszenia i pełnomocnictwa klienta, a potem kliknij „Przygotuj pliki do wysłania”.</li>
+      <li><strong>Wyślij pliki ręcznie</strong> przez formularz na stronie Energi. Aplikacja niczego nie wysyła. Potem zmień status na „Wysłane”.</li>
+    </ol>
+    <h2>Gdzie są pliki</h2>
+    <p>W wybranym folderze każda sprawa ma podfolder w „Sprawy”. Jest w nim formularz PDF, skany w „Pliki” i gotowy komplet w „Do wyslania”. Zapis następuje sam, a jego stan widać obok statusu sprawy. Aby usunąć sprawę, skasuj jej podfolder.</p>
+    <h2>Kiedy coś nie działa</h2>
+    <dl>
+      <dt>Po otwarciu nie widać spraw</dt><dd>Kliknij „Otwórz folder” i zgódź się na edycję plików. Przeglądarka pyta o to ze względów bezpieczeństwa.</dd>
+      <dt>Nie da się zapisać PDF</dt><dd>Zamknij ten plik w Adobe Acrobat i spróbuj ponownie.</dd>
+      <dt>Ktoś zmienił tę samą sprawę</dt><dd>Aplikacja zapyta, którą wersję zostawić. Druga przepadnie, więc najpierw ustalcie, czyja jest nowsza.</dd>
+      <dt>Brakuje karty lub uprawnień</dt><dd>Dodaj plik raz w Bibliotece. Dołączy się do wszystkich pasujących spraw.</dd>
+      <dt>Energa zmieniła wzór formularza</dt><dd>Aplikacja wypełnia wzór obowiązujący od 15.07.2026. Nowy wzór trzeba do niej wgrać.</dd>
+    </dl>
+  </section>
+</div>
 
 <div id="ekran-sprawa" hidden>
 <div class="sprawa-gora">
@@ -181,26 +206,9 @@
         </fieldset>
         <fieldset id="sekcja-certyfikat">
           <legend>Certyfikat falownika</legend>
-          <label class="zaznacz pole"><input type="checkbox" data-p="potw.ptpiree"> Sprawdzono: nowy falownik jest w aktualnym wykazie PTPiREE</label>
+          <label class="zaznacz pole"><input type="checkbox" data-p="potw.ptpiree"> Sprawdzono: nowy falownik jest w aktualnym wykazie PTPiREE i ma wersję oprogramowania z certyfikatu</label>
         </fieldset>
-        <fieldset id="sekcja-zalc">
-          <legend>Załącznik C: magazyn energii</legend>
-          <p class="opis">Wartości z karty katalogowej uzupełniają się po wyborze modelu. Można je poprawić.</p>
-          <div class="siatka">
-            <label class="pole s2">Producent<input data-p="zalC.producent"></label>
-            <label class="pole s4">Typ zasobnika<input data-p="zalC.typ"></label>
-            <label class="pole s2">Technologia<input data-p="zalC.technologia"></label>
-            <label class="pole s2">Moc jednego zasobnika [kW]<input data-p="zalC.mocZ" inputmode="decimal" class="cyfry"></label>
-            <label class="pole s2">Liczba zasobników<input data-p="zalC.liczba" inputmode="numeric" class="cyfry"></label>
-            <label class="pole s2">Łączna moc [kW]<input data-p="zalC.mocL" inputmode="decimal" class="cyfry"></label>
-            <label class="pole s2">Pojemność nominalna [kWh]<input data-p="zalC.poj" inputmode="decimal" class="cyfry"></label>
-            <label class="pole s2">Sprawność cyklu [%]<input data-p="zalC.spraw" inputmode="decimal" class="cyfry"></label>
-            <label class="pole s2">Maks. ładowanie [kW]<input data-p="zalC.lad" inputmode="decimal" class="cyfry"></label>
-            <label class="pole s2">Maks. rozładowanie [kW]<input data-p="zalC.rozl" inputmode="decimal" class="cyfry"></label>
-            <label class="pole s2">Typ falownika<input data-p="zalC.typFal"></label>
-            <label class="pole s2">Liczba faz<input data-p="zalC.fazy" inputmode="numeric" class="cyfry"></label>
-          </div>
-        </fieldset>
+        <div id="zalC-lista"></div>
       </div>
 
       <div data-panel="3" hidden>
@@ -273,7 +281,7 @@
         </section>
         <section class="blok">
           <h2>1. Formularz do podpisu</h2>
-          <p class="opis">Podpisy odręczne: zgłaszający na str. 6, 8 i 11, instalator na str. 10. Stronę 11 podpisuje się tylko, gdy w instalacji jest magazyn.</p>
+          <p class="opis">Podpisy odręczne: zgłaszający na str. 6, 8 i 11, instalator na str. 10. Stronę 11 podpisuje się tylko, gdy w instalacji jest magazyn; przy kilku magazynach także strony dodane na końcu. Wzór formularza obowiązuje od 15.07.2026.</p>
           <button type="button" class="glowny" id="pobierz-pdf">Pobierz PDF do podpisu</button>
         </section>
         <section class="blok">
@@ -282,6 +290,7 @@
           <ul id="zalaczniki" class="zalaczniki"></ul>
           <button type="button" class="glowny" id="pobierz-zip">Pobierz komplet (ZIP)</button>
           <p class="opis" id="opis-plikow"></p>
+          <p class="opis"><a href="https://energa-operator.pl/formularz-zgloszeniowy/pytania-i-reklamacje/mikroinstalacje" target="_blank" rel="noopener noreferrer">Otwórz formularz Energi w nowej karcie</a>. Po wysłaniu zmień status na „Wysłane”.</p>
         </section>
       </div>
 

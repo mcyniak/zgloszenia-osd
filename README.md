@@ -39,6 +39,7 @@ Sprawę usuwa się, kasując jej folder. Gdy dwie osoby zmienią tę samą spraw
 npm install
 npm test                                   # reguły i PDF
 npm run build                              # składa dist/Zgloszenia-OSD.html
+node narzedzia/wydaj.cjs "<folder roboczy>"  # aktualizuje aplikację w folderze, nie rusza spraw
 node testy/przegladarka.cjs <katalog>      # przejście w przeglądarce, fikcyjne dane
 ```
 
@@ -50,7 +51,7 @@ Aplikacja nie łączy się z siecią (blokuje to też CSP w pliku HTML) i zapisu
 
 ## Ograniczenia
 
-- tylko Energa, jeden magazyn w sprawie
+- tylko Energa, wzór formularza od 15.07.2026
 - skan pisma odręcznego przepisuje człowiek
 - podpisy i wysyłka poza aplikacją
 

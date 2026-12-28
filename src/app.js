@@ -35,7 +35,7 @@
     if (d?.aplikacja !== 'zgloszenia-osd' || d.wersja !== 1) throw new Error('To nie jest plik sprawy z tej aplikacji.');
     const s = scal(O.nowaSprawa(), d), txt = v => (typeof v === 'string' ? v : '');
     s.zgl.dotyczy = (Array.isArray(d.zgl?.dotyczy) ? d.zgl.dotyczy : []).filter(x => O.DOTYCZY.some(([n]) => n === x));
-    s.urzadzenia = (Array.isArray(d.urzadzenia) ? d.urzadzenia : []).filter(u => u && NAZWY[u.rodzaj] && STANY[u.status]).map(u => ({ rodzaj: u.rodzaj, status: u.status, model: txt(u.model), opis: txt(u.opis), moc: txt(u.moc), ile: txt(u.ile) }));
+    s.urzadzenia = (Array.isArray(d.urzadzenia) ? d.urzadzenia : []).filter(u => u && NAZWY[u.rodzaj] && STANY[u.status]).map(u => ({ rodzaj: u.rodzaj, status: u.status, model: txt(u.model), opis: txt(u.opis), moc: txt(u.moc), ile: txt(u.ile), ...(u.rodzaj === 'magazyn' ? { zalC: scal(O.pustyZalC(), u.zalC || d.zalC) } : {}) }));
     if (!NAZWA_STATUSU[s.obieg.status]) s.obieg.status = 'przygotowanie';
     return s;
   };
@@ -54,13 +54,15 @@
       // Pliki dodane przed wpisaniem nazwiska czekały na folder sprawy
       for (const p of Object.values(pliki).flat()) if (!p.plik) p.plik = await F.dodajPlik(id, p.nazwa, p.bajty);
       rewizja = await F.zapiszSprawe(id, doZapisu(), rewizja);
+      if ($('#pasek').textContent.startsWith('Nie udało się zapisać')) ustawPasek();
       if (!brudne) stanZapisu('Zapisano ' + new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }));
     } catch (e) {
       brudne = true;
       stanZapisu('Niezapisane');
+      if (!e.konflikt) zegarZapisu = setTimeout(() => zapisz(false), 15000); // np. chwilowy brak sieci
       if (e.konflikt) { konflikt = true; setTimeout(() => rozstrzygnij(e.rewizja)); } else throw e;
     }
-  }).catch(e => { console.warn(e); powiedz('Nie udało się zapisać sprawy: ' + e.message, true, 0); }));
+  }).catch(e => { console.warn(e); powiedz('Nie udało się zapisać sprawy: ' + e.message + ' Spróbuję ponownie za 15 sekund.', true, 0); }));
   const rozstrzygnij = async obca => {
     const moja = await zapytaj('Ktoś zmienił tę sprawę w innym oknie lub na innym komputerze. Którą wersję zostawić?', 'Zostaw moją', 'Wczytaj tamtą');
     konflikt = false;
@@ -89,7 +91,7 @@
   });
   const pokazEkran = e => {
     ekran = e;
-    for (const x of ['sprawy', 'biblioteka', 'sprawa']) $('#ekran-' + x).hidden = x !== e;
+    for (const x of ['sprawy', 'biblioteka', 'pomoc', 'sprawa']) $('#ekran-' + x).hidden = x !== e;
     $$('[data-ekran]').forEach(b => { if (b.dataset.ekran === e) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     ustawPasek();
   };
@@ -173,6 +175,14 @@
   const wstawInstalatora = z => { for (const k of Object.keys(S.instalator)) S.instalator[k] = z[k] ?? ''; };
   const nowaSprawa = async () => {
     if (!(await moznaWyjsc())) return;
+    // Bez folderu sprawa zniknęłaby po zamknięciu okna, więc najpierw pytamy o miejsce zapisu
+    if (!F.podlaczony && F.obslugiwany()) {
+      const jest = !!zapamietany;
+      if (await zapytaj('Sprawy zapisują się w folderze, a teraz żaden nie jest otwarty.', jest ? 'Otwórz „' + zapamietany.nazwa + '”' : 'Wybierz folder', 'Pracuj bez zapisywania')) {
+        if (jest) { if (!(await F.polacz(zapamietany.uchwyt))) throw new Error('Bez zgody na zapis nie da się otworzyć folderu.'); } else await F.wybierz();
+        await rysujSprawy();
+      }
+    }
     if (F.podlaczony) await zajety(null, wczytajBiblioteke);
     zaladuj(O.nowaSprawa());
     if (bib.zglaszajacy[0]) wstawOsobe(bib.zglaszajacy[0]);
@@ -199,25 +209,30 @@
   };
 
   /* Urządzenia */
-  const nowyWiersz = (rodzaj, status = 'nowy') => ({ rodzaj, status, model: '', opis: '', moc: '', ile: rodzaj === 'modul' ? '' : '1' });
-  const uzupelnijFalownik = f => { S.zalC.typFal ||= f.typ || ''; S.zalC.fazy ||= String(f.fazy || ''); };
-  const wstawMagazyn = m => {
-    for (const k of ['producent', 'typ', 'technologia', 'mocZ', 'mocL', 'liczba', 'poj', 'spraw', 'lad', 'rozl']) S.zalC[k] = zPrzecinkiem(m.zalC?.[k]);
-    const f = S.urzadzenia.map(u => O.katalog.falownik.find(x => u.rodzaj === 'falownik' && x.id === u.model)).find(Boolean);
+  const nowyWiersz = (rodzaj, status = 'nowy') => ({ rodzaj, status, model: '', opis: '', moc: '', ile: rodzaj === 'modul' ? '' : '1', ...(rodzaj === 'magazyn' ? { zalC: O.pustyZalC() } : {}) });
+  const uzupelnijFalownik = f => { for (const u of S.urzadzenia) if (u.zalC) { u.zalC.typFal ||= f.typ || ''; u.zalC.fazy ||= String(f.fazy || ''); } };
+  const wstawMagazyn = (u, m) => {
+    for (const k of ['producent', 'typ', 'technologia', 'mocZ', 'mocL', 'liczba', 'poj', 'spraw', 'lad', 'rozl']) u.zalC[k] = zPrzecinkiem(m.zalC?.[k]);
+    const f = S.urzadzenia.map(y => O.katalog.falownik.find(x => y.rodzaj === 'falownik' && x.id === y.model)).find(Boolean);
     if (f) uzupelnijFalownik(f);
   };
+  const POLA_C = [['producent', 'Producent', 2], ['typ', 'Typ zasobnika', 4], ['technologia', 'Technologia', 2], ['mocZ', 'Moc jednego zasobnika [kW]', 2, 1], ['liczba', 'Liczba zasobników', 2, 1], ['mocL', 'Łączna moc [kW]', 2, 1], ['poj', 'Pojemność nominalna [kWh]', 2, 1], ['spraw', 'Sprawność cyklu [%]', 2, 1], ['lad', 'Maks. ładowanie [kW]', 2, 1], ['rozl', 'Maks. rozładowanie [kW]', 2, 1], ['typFal', 'Typ falownika', 2], ['fazy', 'Liczba faz', 2, 1]];
+  const rysujZalC = () => $('#zalC-lista').replaceChildren(...S.urzadzenia.flatMap((u, n) => (u.rodzaj !== 'magazyn' || u.status === 'zdemontowany' ? [] : [
+    el('fieldset', {}, el('legend', { textContent: 'Załącznik C: ' + (u.opis || 'magazyn energii') }), el('p', { className: 'opis', textContent: 'Wartości z karty katalogowej uzupełniają się po wyborze modelu. Można je poprawić.' }),
+      el('div', { className: 'siatka' }, POLA_C.map(([k, et, s, licz]) => { const i = el('input', { value: u.zalC[k] }); i.dataset.p = 'urzadzenia.' + n + '.zalC.' + k; if (licz) { i.inputMode = 'decimal'; i.className = 'cyfry'; } return el('label', { className: 'pole s' + s }, et, i); })))])));
   const rysujUrzadzenia = () => {
+    rysujZalC();
     $('#urzadzenia').replaceChildren(...S.urzadzenia.map((u, n) => {
       const pole = (etykieta, kontrolka) => el('label', { className: 'pole' }, etykieta, kontrolka);
       const tekst = (p, tryb) => { const i = el('input', { value: u[p] }); i.dataset.p = 'urzadzenia.' + n + '.' + p; if (tryb) { i.inputMode = tryb; i.className = 'cyfry'; } return i; };
       const katalog = O.katalog[u.rodzaj], modele = katalog.map(k => [k.id, k.model]);
       if (u.model && !katalog.some(k => k.id === u.model)) modele.push([u.model, u.model + ' (spoza biblioteki)']);
       const rodzaj = wybor(Object.entries(NAZWY), u.rodzaj, () => { Object.assign(u, nowyWiersz(rodzaj.value, u.status)); rysujUrzadzenia(); zmiana(); });
-      const status = wybor(Object.entries(STANY), u.status, () => { u.status = status.value; zmiana(); });
+      const status = wybor(Object.entries(STANY), u.status, () => { u.status = status.value; rysujZalC(); zmiana(); });
       const model = wybor([['', 'inny, wpisz niżej'], ...modele], u.model, () => {
         const k = katalog.find(x => x.id === model.value);
         u.model = model.value;
-        if (k) { u.opis = k.opis; u.moc = zPrzecinkiem(k.moc); if (u.rodzaj === 'magazyn') wstawMagazyn(k); if (u.rodzaj === 'falownik') uzupelnijFalownik(k); }
+        if (k) { u.opis = k.opis; u.moc = zPrzecinkiem(k.moc); if (u.rodzaj === 'magazyn') wstawMagazyn(u, k); if (u.rodzaj === 'falownik') uzupelnijFalownik(k); }
         rysujUrzadzenia(); wpiszPola(); zmiana();
         $$('#urzadzenia .urzadzenie')[n].querySelector(k ? '[data-p$=".ile"]' : '[data-p$=".opis"]').focus();
       });
@@ -236,7 +251,6 @@
     $('#adres-wynik').textContent = O.adresKlienta(k) || '–';
     $$('[data-gdy]').forEach(e => { const [p, v] = e.dataset.gdy.split('='); e.hidden = String(czytaj(p)) !== v; });
     $('#sekcja-integrator').hidden = !o.integrator;
-    $('#sekcja-zalc').hidden = o.ileMag === 0;
     $('#sekcja-certyfikat').hidden = !S.urzadzenia.some(u => u.rodzaj === 'falownik' && u.status === 'nowy');
     $('#b-reczne').hidden = o.mag === 0;
     $('#b-suma').textContent = kW(o.lacznie);

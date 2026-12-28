@@ -18,7 +18,7 @@
   const WSPOLNE = [{ p: 'model', et: 'Model', s: 2, wymagane: true }, { p: 'opis', et: 'Nazwa w formularzu', s: 4, wymagane: true }, { ...L('moc', 'Moc 1 szt. [kW]'), wymagane: true }];
   const POLA_URZ = {
     modul: WSPOLNE,
-    falownik: [...WSPOLNE, { p: 'typ', et: 'Typ', s: 2 }, { p: 'fazy', et: 'Liczba faz', typ: 'wybor', opcje: [['3', '3'], ['1', '1']], s: 2 }, { p: 'cert.nr', et: 'Numer certyfikatu' }, { p: 'cert.wazny', et: 'Certyfikat ważny do', typ: 'data' }],
+    falownik: [...WSPOLNE, { p: 'typ', et: 'Typ', s: 2 }, { p: 'fazy', et: 'Liczba faz', typ: 'wybor', opcje: [['3', '3'], ['1', '1']], s: 2 }, { p: 'cert.nr', et: 'Numer certyfikatu', s: 2 }, { p: 'cert.wazny', et: 'Certyfikat ważny do', typ: 'data', s: 2 }, { p: 'cert.oprogramowanie', et: 'Wersja oprogramowania', s: 2 }],
     magazyn: [...WSPOLNE, { p: 'zalC.producent', et: 'Producent', s: 2 }, { p: 'zalC.technologia', et: 'Technologia', s: 2 }, { p: 'zalC.typ', et: 'Typ zasobnika', s: 6 }, L('zalC.mocZ', 'Moc zasobnika [kW]'), L('zalC.liczba', 'Liczba zasobników'), L('zalC.poj', 'Pojemność [kWh]'), L('zalC.spraw', 'Sprawność cyklu [%]'), L('zalC.lad', 'Ładowanie [kW]'), L('zalC.rozl', 'Rozładowanie [kW]')],
     integrator: [{ p: 'producent', et: 'Producent', wymagane: true }, { p: 'typ', et: 'Typ lub model', wymagane: true }, { ...L('maks', 'Maks. liczba falowników'), s: 3 }],
   };
@@ -76,7 +76,7 @@
       const fal = [...zaznaczone].filter(k => k.startsWith('falownik:')).map(k => k.slice(9));
       pasekKart.replaceChildren(el('span', { textContent: n ? 'Zaznaczone modele: ' + n : 'Zaznacz modele, których dotyczy karta. Jedna karta może obejmować całą serię.' }),
         fal.length > 0 ? guzik('Zmień certyfikat (' + fal.length + ')', async e => {
-          const b = e.currentTarget, w = await okno('Certyfikat falowników: ' + fal.join(', '), [{ p: 'nr', et: 'Numer certyfikatu', wymagane: true }, { p: 'wazny', et: 'Ważny do', typ: 'data', wymagane: true }]);
+          const b = e.currentTarget, w = await okno('Certyfikat falowników: ' + fal.join(', '), [{ p: 'nr', et: 'Numer certyfikatu', s: 2, wymagane: true }, { p: 'wazny', et: 'Ważny do', typ: 'data', s: 2, wymagane: true }, { p: 'oprogramowanie', et: 'Wersja oprogramowania', s: 2 }]);
           if (w) zmien(b, z => { for (const id of fal) { const u = O.katalog.falownik.find(x => x.id === id); if (!u) continue; z.urzadzenia = z.urzadzenia.filter(y => !(y.rodzaj === 'falownik' && y.id === id)); z.urzadzenia.push({ ...u, rodzaj: 'falownik', cert: w }); } zaznaczone.clear(); });
         }) : '',
         Object.assign(guzik('Dodaj kartę do zaznaczonych', async () => { const kl = [...zaznaczone]; await dodajPliki(z => kl.map(k => (z.karty[k] ||= []))); zaznaczone.clear(); odswiezPasek(); }, 'glowny'), { disabled: !n }));

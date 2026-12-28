@@ -4,7 +4,8 @@
   const O = (g.OSD = g.OSD || {});
   O.zaokr = (x, n) => Math.round((x + Number.EPSILON) * 10 ** n) / 10 ** n;
 
-  const CERT_FOX = { nr: 'LS250036GCC-0', wazny: '2026-12-31' };
+  // Wykaz PTPiREE 1.3 z 22.12.2026, str. 94. Poprzedni certyfikat LS250036GCC-0 (V1.16) był akceptowany do 31.12.2026.
+  const CERT_FOX = { nr: 'LS260333GCC-0', wazny: '2031-11-29', oprogramowanie: 'V1.51' };
   const fal = (model, moc, cert) => ({ id: model, model, opis: 'Falownik FoxEss ' + model, moc, fazy: 3, typ: 'hybrydowy', cert });
 
   // Karta ECS2900 V1.2: H2–H7 = 1×CM2900 + (n−1)×CS2900.
@@ -27,7 +28,8 @@
     })),
     falownik: [
       fal('P3-5.0-SH', 5, CERT_FOX), fal('P3-6.0-SH', 6, CERT_FOX), fal('P3-8.0-SH', 8, CERT_FOX),
-      fal('P3-9.9-SH', 9.9, null), // karta podaje P3-9.9-SH, a certyfikat P3-10.0-SH1
+      // Karta podaje P3-9.9-SH, a certyfikat i wykaz P3-10.0-SH1 (9,9 kW)
+      { ...fal('P3-9.9-SH', 9.9, null), uwaga: 'w wykazie PTPiREE jest P3-10.0-SH1 o tej samej mocy. Sprawdź nazwę na tabliczce znamionowej.' },
       fal('P3-10.0-SH', 10, CERT_FOX), fal('P3-12.0-SH', 12, CERT_FOX), fal('P3-15.0-SH', 15, CERT_FOX),
     ],
     magazyn: [mag(2, 2.9), mag(3, 4.3), mag(4, 5.8), mag(5, 7.2), mag(6, 8.6), mag(7, 10.1)],
