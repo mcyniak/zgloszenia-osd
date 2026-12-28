@@ -1,4 +1,5 @@
-/* Dane z kart katalogowych. Aby dodać urządzenie, dopisz wiersz. Moce w kW. */
+/* Urządzenia wbudowane, z kart katalogowych. Moce w kW.
+   Kolejne dodaje się w aplikacji, w Bibliotece. Wpis o tym samym id zastępuje wbudowany. */
 (function (g) {
   const O = (g.OSD = g.OSD || {});
   O.zaokr = (x, n) => Math.round((x + Number.EPSILON) * 10 ** n) / 10 ** n;
@@ -20,7 +21,7 @@
     },
   });
 
-  O.katalog = {
+  O.katalogBazowy = {
     modul: [460, 465, 470, 475, 480, 485].map(w => ({
       id: 'SUN' + w, model: 'SUN' + w + '-60M-H8N', opis: 'Moduły PV Chinaland SUN' + w + '-60M-H8N', moc: w / 1000,
     })),
@@ -30,6 +31,7 @@
       fal('P3-10.0-SH', 10, CERT_FOX), fal('P3-12.0-SH', 12, CERT_FOX), fal('P3-15.0-SH', 15, CERT_FOX),
     ],
     magazyn: [mag(2, 2.9), mag(3, 4.3), mag(4, 5.8), mag(5, 7.2), mag(6, 8.6), mag(7, 10.1)],
-    integrator: { producent: 'Kensol', typ: 'Smart EMS', maksFalownikow: 3 },
+    integrator: [{ id: 'Kensol Smart EMS', model: 'Kensol Smart EMS', opis: 'Kensol Smart EMS', producent: 'Kensol', typ: 'Smart EMS', maks: 3 }],
   };
+  O.katalog = O.katalogBazowy;
 })(globalThis);

@@ -55,7 +55,7 @@
         if (t === 'pdf') {
           const d = await PDFDocument.load(bajty);
           // Kopiowanie stron gubi pola formularza, więc niepodpisany plik z aplikacji wyszedłby pusty.
-          if (d.getForm().getFields().length) throw new Error('to edytowalny formularz, a nie skan podpisanego dokumentu');
+          if (d.getForm().getFields().some(f => !(f instanceof lib().PDFSignature))) throw new Error('to edytowalny formularz, a nie skan podpisanego dokumentu');
           (await out.copyPages(d, d.getPageIndices())).forEach(s => out.addPage(s));
         } else if (t) {
           const img = t === 'jpg' ? await out.embedJpg(bajty) : await out.embedPng(bajty);

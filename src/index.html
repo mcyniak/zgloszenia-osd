@@ -9,17 +9,60 @@
 </head>
 <body>
 <header class="gora">
-  <h1>Zgłoszenie mikroinstalacji <span>Energa-Operator, wzór od 15.07.2026</span></h1>
-  <div class="gora-akcje">
-    <button type="button" id="nowa">Nowa sprawa</button>
-    <button type="button" id="wczytaj">Wczytaj sprawę</button>
-    <button type="button" id="zapisz">Zapisz sprawę</button>
-    <button type="button" id="przyklad" class="cichy">Przykład</button>
-    <input type="file" id="plik-sprawy" accept=".json" hidden>
-  </div>
+  <h1>Zgłoszenia OSD</h1>
+  <nav class="menu" aria-label="Główne">
+    <button type="button" data-ekran="sprawy">Sprawy</button>
+    <button type="button" data-ekran="biblioteka">Biblioteka</button>
+  </nav>
+  <span id="folder-info"></span>
+  <button type="button" id="nowa" class="glowny">Nowa sprawa</button>
 </header>
 <p id="pasek" class="pasek" role="status" hidden></p>
 
+<div id="ekran-sprawy" class="ekran">
+  <section id="wybor-folderu" class="blok powitanie" hidden>
+    <h2>Gdzie trzymać sprawy?</h2>
+    <p>Wskaż folder na dysku albo na firmowym zasobie sieciowym. Każda sprawa dostanie w nim własny podfolder, a zmiany będą zapisywać się same.</p>
+    <p id="brak-folderow" class="kom" hidden>Ta przeglądarka nie obsługuje zapisu w folderze. Użyj Chrome lub Edge.</p>
+    <div class="przyciski">
+      <button type="button" id="polacz-folder" class="glowny" hidden></button>
+      <button type="button" id="wybierz-folder" class="glowny">Wybierz folder</button>
+    </div>
+    <p class="opis">Bez folderu też można pracować: „Nowa sprawa”, a na koniec zapis do pliku.</p>
+  </section>
+  <section id="lista-spraw" class="blok" hidden>
+    <div class="filtry">
+      <label class="pole">Szukaj<input id="szukaj" type="search" placeholder="nazwisko, miejscowość, PPE, numer sprawy"></label>
+      <label class="pole">Pokaż<select id="filtr"></select></label>
+      <button type="button" id="odswiez-liste">Odśwież</button>
+    </div>
+    <div class="przewijane">
+      <table class="tabela">
+        <thead><tr><th>Klient</th><th>Miejscowość</th><th>Status</th><th>Termin</th><th>Łączna moc</th><th>Zmieniono</th></tr></thead>
+        <tbody id="tabela-spraw"></tbody>
+      </table>
+    </div>
+    <p id="lista-pusta" class="opis" hidden></p>
+  </section>
+  <div class="przyciski">
+    <button type="button" id="wczytaj" class="cichy">Wczytaj sprawę z pliku</button>
+    <button type="button" id="przyklad" class="cichy">Pokaż przykład</button>
+    <button type="button" id="zmien-folder" class="cichy" hidden>Zmień folder</button>
+    <input type="file" id="plik-sprawy" accept=".json" hidden>
+  </div>
+</div>
+
+<div id="ekran-biblioteka" class="ekran" hidden></div>
+
+<div id="ekran-sprawa" hidden>
+<div class="sprawa-gora">
+  <button type="button" id="powrot" class="cichy">Lista spraw</button>
+  <h2 id="tytul-sprawy">Nowa sprawa</h2>
+  <label>Status <select data-p="obieg.status"></select></label>
+  <span id="termin-sprawy" class="znacznik" hidden></span>
+  <span id="stan-zapisu" role="status"></span>
+  <button type="button" id="zapisz">Zapisz do pliku</button>
+</div>
 <main>
   <section class="podglad" aria-label="Podgląd dokumentu">
     <div class="podglad-gora">
@@ -29,7 +72,6 @@
       </div>
       <button type="button" id="otworz-skan">Otwórz skan</button>
       <button type="button" id="odswiez-pdf" hidden>Odśwież</button>
-      <input type="file" id="plik-skanu" accept=".pdf,.jpg,.jpeg,.png" hidden>
     </div>
     <div class="podglad-tresc" id="strefa">
       <div class="pusto" id="pusto">
@@ -47,6 +89,7 @@
       <button type="button" data-krok="2">Urządzenia <b hidden></b></button>
       <button type="button" data-krok="3">Zgłoszenie i podpisy <b hidden></b></button>
       <button type="button" data-krok="4">Kontrola i pliki</button>
+      <button type="button" data-krok="5">Przebieg</button>
     </nav>
 
     <form id="formularz" autocomplete="off" novalidate>
@@ -131,10 +174,10 @@
           <legend>Integrator</legend>
           <p class="opis">Wymagany, bo w instalacji jest więcej niż jeden falownik.</p>
           <div class="siatka">
+            <label class="pole s6">Z biblioteki<select id="wybor-integratora"></select></label>
             <label class="pole s3">Producent<input data-p="integrator.producent"></label>
             <label class="pole s3">Typ lub model<input data-p="integrator.typ"></label>
           </div>
-          <button type="button" id="wstaw-integrator">Wstaw Kensol Smart EMS</button>
         </fieldset>
         <fieldset id="sekcja-certyfikat">
           <legend>Certyfikat falownika</legend>
@@ -177,6 +220,9 @@
             <label class="pole s2">Miejsce to<select data-p="zgl.nieruchomosc"><option value="nieruchomosc">nieruchomość</option><option value="obiekt">obiekt</option><option value="lokal">lokal</option></select></label>
             <label class="pole s2">Klient jest prosumentem<select data-p="zgl.prosument"><option value="tak">tak</option><option value="nie">nie</option></select></label>
             <label class="pole s2">Energia na potrzeby<select data-p="zgl.cel"><option value="Choice4">gospodarstwa domowego</option><option value="Choice5">działalności gospodarczej</option><option value="Choice1">inne</option></select></label>
+            <label class="pole s3" data-gdy="zgl.prosument=nie">Energię zaoferuje<select data-p="zgl.sprzedawca"><option value="">wybierz</option><option value="Choice1">wybranemu sprzedawcy</option><option value="Choice2">sprzedawcy zobowiązanemu</option></select></label>
+            <label class="pole s3" data-gdy="zgl.prosument=nie">Nazwa sprzedawcy<input data-p="zgl.sprzedawcaNazwa"></label>
+            <label class="pole s6">Zgoda na rozpatrzenie elektroniczne (tylko wniosek papierowy)<select data-p="zgl.postacEl"><option value="">nie dotyczy, bez skreślenia</option><option value="tak">wyrażam zgodę</option><option value="nie">nie wyrażam zgody</option></select></label>
             <label class="pole s6">Dodatkowe uwagi<textarea data-p="zgl.uwagi" rows="2"></textarea></label>
           </div>
           <p class="etykieta">Zgoda klienta na powiadomienia o przerwach (dobrowolna)</p>
@@ -187,6 +233,7 @@
         <fieldset>
           <legend>Osoba zgłaszająca i podpisy</legend>
           <div class="siatka">
+            <label class="pole s6">Z biblioteki<select id="wybor-osoby"></select></label>
             <label class="pole s2">Imię i nazwisko<input data-p="kontakt.nazwa"></label>
             <label class="pole s2">E-mail<input data-p="kontakt.email" type="email"></label>
             <label class="pole s2">Telefon<input data-p="kontakt.tel" class="cyfry"></label>
@@ -198,6 +245,7 @@
         <fieldset>
           <legend>Instalator (Załącznik B)</legend>
           <div class="siatka">
+            <label class="pole s6">Z biblioteki<select id="wybor-instalatora"></select></label>
             <label class="pole s4">Firma<input data-p="instalator.firma"></label>
             <label class="pole s2">PESEL lub NIP<input data-p="instalator.id" class="cyfry"></label>
             <label class="pole s2">Imię i nazwisko<input data-p="instalator.nazwa"></label>
@@ -230,19 +278,32 @@
         </section>
         <section class="blok">
           <h2>2. Pliki do formularza Energi</h2>
-          <label class="zaznacz"><input type="checkbox" id="jeden-skan" checked> Zgłoszenie, pełnomocnictwa i uprawnienia są w jednym skanie</label>
+          <label class="zaznacz"><input type="checkbox" data-p="jedenSkan"> <span id="jeden-skan-opis"></span></label>
           <ul id="zalaczniki" class="zalaczniki"></ul>
           <button type="button" class="glowny" id="pobierz-zip">Pobierz komplet (ZIP)</button>
-          <p class="opis">Aplikacja niczego nie wysyła. Pliki z paczki dołącz ręcznie na stronie Energi.</p>
+          <p class="opis" id="opis-plikow"></p>
         </section>
+      </div>
+
+      <div data-panel="5" hidden>
+        <fieldset>
+          <legend>Przebieg sprawy</legend>
+          <p class="opis">Zmień status po wysłaniu zgłoszenia i po każdej odpowiedzi Energi. Terminy pojawią się na liście spraw.</p>
+          <div class="siatka">
+            <label class="pole s3">Status<select data-p="obieg.status"></select></label>
+            <label class="pole s3">Numer sprawy w Enerdze<input data-p="obieg.numer"></label>
+            <label class="pole s3">Data wysłania<input type="date" data-p="obieg.wyslano"></label>
+            <label class="pole s3" data-gdy="obieg.status=uzupelnienie">Uzupełnić do<input type="date" data-p="obieg.terminUzup"></label>
+            <label class="pole s6">Notatki<textarea data-p="obieg.notatki" rows="5"></textarea></label>
+          </div>
+        </fieldset>
       </div>
 
       <div class="dalej"><button type="button" id="wstecz">Wstecz</button><button type="button" id="dalej" class="glowny">Dalej</button></div>
     </form>
   </section>
 </main>
-
-<dialog id="pytanie"><form method="dialog"><p></p><menu><button value="nie">Anuluj</button><button value="tak" class="glowny"></button></menu></form></dialog>
+</div>
 
 <script type="text/plain" id="dane-szablon">/*SZABLON*/</script>
 <script type="text/plain" id="dane-czcionka">/*CZCIONKA*/</script>

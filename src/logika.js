@@ -31,6 +31,60 @@
     ['Check Box60', 'aktualizacji danych przyłączonej mikroinstalacji'],
     ['Check Box61', 'zwiększenia mocy przyłączeniowej istniejącej instalacji'],
   ];
+  const STATUSY = [
+    ['przygotowanie', 'W przygotowaniu'], ['podpis', 'Do podpisu'], ['wysylka', 'Do wysłania'], ['wyslane', 'Wysłane'],
+    ['uzupelnienie', 'Wezwanie do uzupełnienia'], ['przylaczone', 'Przyłączone'], ['zamknieta', 'Zamknięta'],
+  ];
+  const dodajDni = (iso, n) => new Date(Date.parse(iso + 'T00:00Z') + n * 864e5).toISOString().slice(0, 10);
+
+  /* Najbliższy termin w sprawie albo null */
+  const termin = (s, dz = dzis()) => {
+    const o = s.obieg, t = (data, tekst) => ({ data, tekst, poTerminie: data < dz, blisko: data >= dz && dni(dz, data) <= 7 });
+    if (o.status === 'uzupelnienie') return o.terminUzup ? t(o.terminUzup, 'uzupełnić do') : null;
+    if (o.status === 'wyslane') return o.wyslano ? t(dodajDni(o.wyslano, 30), '30 dni mija') : null;
+    // Termin rozpoczęcia musi przypadać co najmniej 30 dni po dostarczeniu zgłoszenia
+    if (['przygotowanie', 'podpis', 'wysylka'].includes(o.status)) return s.zgl.termin ? t(dodajDni(s.zgl.termin, -30), 'wysłać do') : null;
+    return null;
+  };
+
+  /* Biblioteka: osoby, instalatorzy, własne urządzenia i stałe dokumenty */
+  const pustaBiblioteka = (profil = {}) => {
+    const k = profil.kontakt, i = profil.instalator, pel = profil.pelnomocnicy || [];
+    const osoba = (x, ma) => ({ nazwa: '', email: '', tel: '', forma: '', ...x, pelnomocnictwo: ma, pliki: [] });
+    const zgl = k && k.nazwa ? [osoba(k, pel.includes(k.nazwa))] : [];
+    for (const n of pel) if (!zgl.some(z => z.nazwa === n)) zgl.push(osoba({ nazwa: n }, true));
+    return { wersja: 1, zglaszajacy: zgl, instalatorzy: i && i.nazwa ? [{ ...nowaSprawa().instalator, ...i, pliki: [] }] : [], urzadzenia: [], karty: {} };
+  };
+  const ustawKatalog = bib => {
+    const k = Object.fromEntries(Object.entries(O.katalogBazowy).map(([r, l]) => [r, [...l]]));
+    for (const u of bib.urzadzenia) {
+      if (!k[u.rodzaj]) continue;
+      const n = k[u.rodzaj].findIndex(x => x.id === u.id);
+      if (n < 0) k[u.rodzaj].push(u); else k[u.rodzaj][n] = u;
+    }
+    O.katalog = k;
+  };
+  const taSama = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+  const pelnomocnicy = bib => bib.zglaszajacy.filter(z => z.pelnomocnictwo).map(z => z.nazwa);
+  /* Dokumenty z biblioteki pasujące do sprawy: { miejsce: { pliki, brak } } */
+  const zBiblioteki = (s, bib) => {
+    const wynik = {}, dodaj = (id, pliki, brak = []) => {
+      const w = (wynik[id] ||= { pliki: [], brak: [] });
+      for (const p of pliki) if (!w.pliki.some(x => x.plik === p.plik)) w.pliki.push(p);
+      w.brak.push(...brak);
+    };
+    const osoba = bib.zglaszajacy.find(z => taSama(z.nazwa, s.kontakt.nazwa)), inst = bib.instalatorzy.find(z => taSama(z.nazwa, s.instalator.nazwa));
+    if (osoba?.pliki.length) dodaj('pelnFirma', osoba.pliki);
+    if (inst?.pliki.length) dodaj('sep', inst.pliki);
+    for (const u of s.urzadzenia.filter(x => x.status === 'nowy')) {
+      const k = (u.model && bib.karty[u.rodzaj + ':' + u.model]) || [];
+      dodaj(u.rodzaj, k, k.length ? [] : [u.model || u.opis || 'bez nazwy']);
+    }
+    const integ = O.katalog.integrator.find(x => taSama(x.producent, s.integrator.producent) && taSama(x.typ, s.integrator.typ));
+    const ki = (integ && bib.karty['integrator:' + integ.id]) || [];
+    if (ki.length) dodaj('integrator', ki);
+    return wynik;
+  };
 
   const nowaSprawa = (profil = {}) => ({
     wersja: 1,
@@ -42,11 +96,13 @@
     liczenie: 'auto',
     integrator: { producent: '', typ: '' },
     zalC: { producent: '', typ: '', technologia: '', mocZ: '', mocL: '', liczba: '', poj: '', spraw: '', lad: '', rozl: '', typFal: '', fazy: '' },
-    zgl: { tryb: '3', nieruchomosc: 'nieruchomosc', dotyczy: [], termin: '', rozpoczecie: 'dostarczanie', prosument: 'tak', cel: 'Choice4', uwagi: '-', przerwyAw: false, przerwyPl: false },
+    zgl: { tryb: '3', nieruchomosc: 'nieruchomosc', dotyczy: [], termin: '', rozpoczecie: 'dostarczanie', prosument: 'tak', cel: 'Choice4', uwagi: '-', przerwyAw: false, przerwyPl: false, sprzedawca: '', sprzedawcaNazwa: '', postacEl: '' },
     kontakt: { nazwa: '', email: '', tel: '', ...(profil.kontakt || {}) },
     podpis: { miejscowosc: '', data: dzis(), forma: '' },
     instalator: { firma: '', nazwa: '', id: '', ulica: '', nr: '', lokal: '', kod: '', miejscowosc: '', gmina: '', tel: '', email: '', certOze: '', dozor: '', eksploatacja: '', budowlane: '', wazneDo: '', ...(profil.instalator || {}) },
     potw: { dane: false, osd: false, podpis: false, ptpiree: false },
+    obieg: { status: 'przygotowanie', wyslano: '', numer: '', terminUzup: '', notatki: '' },
+    jedenSkan: true,
   });
 
   /* „00-001 Poczta, Wieś 7A” albo „00-001 Miasto, Ulica 7/2” */
@@ -91,6 +147,7 @@
     if (nowe('modul')) karta('modul', 'Moduły PV: karta katalogowa', 'moduly_karta');
     if (o.integrator) karta('integrator', 'Integrator: karta katalogowa', 'integrator_karta');
     if (s.siec.taryfa === 'BC2') karta('schemat', 'Schemat instalacji elektrycznej', 'schemat');
+    if (s.zgl.prosument === 'nie') l.push({ id: 'umowa', grupa: 'karta', nazwa: 'Umowa sprzedaży energii', plik: 'umowa_sprzedazy', uwaga: 'Potrzebna tylko, jeśli jest już podpisana.', opcjonalny: true });
     return l;
   };
 
@@ -169,9 +226,10 @@
     if (o.integrator) {
       wym(2, 'integrator.producent', s.integrator.producent, 'producent integratora (są co najmniej 2 falowniki)');
       wym(2, 'integrator.typ', s.integrator.typ, 'typ integratora');
-      if (/smart\s*ems/i.test(s.integrator.typ) && o.ileFal > O.katalog.integrator.maksFalownikow) U(2, 'integrator.typ', 'Smart EMS obsługuje do 3 falowników, w zgłoszeniu jest ' + o.ileFal);
+      const integ = O.katalog.integrator.find(x => taSama(x.typ, s.integrator.typ));
+      if (integ?.maks && o.ileFal > integ.maks) U(2, 'integrator.typ', integ.typ + ' obsługuje do ' + integ.maks + ' falowników, w zgłoszeniu jest ' + o.ileFal);
     }
-    if (o.ileMag > 1) B(2, 'urzadzenia', 'Prototyp obsługuje jeden magazyn. Każdy kolejny wymaga osobnego Załącznika C.');
+    if (o.ileMag > 1) B(2, 'urzadzenia', 'Aplikacja obsługuje jeden magazyn. Każdy kolejny wymaga osobnego Załącznika C.');
     if (o.ileMag === 1) {
       const c = s.zalC;
       for (const [p, n] of [['producent', 'producent'], ['typ', 'typ'], ['technologia', 'technologia'], ['typFal', 'typ falownika'], ['fazy', 'liczba faz falownika']]) wym(2, 'zalC.' + p, c[p], 'Załącznik C, ' + n);
@@ -189,7 +247,7 @@
       for (const u of s.urzadzenia.filter(x => x.rodzaj === 'falownik' && x.status === 'nowy' && x.model)) {
         const f = O.katalog.falownik.find(x => x.id === u.model);
         if (!f) continue;
-        if (!f.cert) U(2, 'potw.ptpiree', f.model + ': tej nazwy nie ma w posiadanym certyfikacie. Sprawdź wykaz PTPiREE.');
+        if (!f.cert) U(2, 'potw.ptpiree', f.model + ': brak certyfikatu w bibliotece. Sprawdź wykaz PTPiREE.');
         else if (f.cert.wazny < dp) U(2, 'potw.ptpiree', f.model + ': certyfikat ' + f.cert.nr + ' stracił ważność ' + dataPL(f.cert.wazny) + '. Potrzebny nowszy lub wpis w wykazie PTPiREE.');
         else if (dni(dp, f.cert.wazny) <= 30) U(2, 'potw.ptpiree', f.model + ': certyfikat ' + f.cert.nr + ' wygasa ' + dataPL(f.cert.wazny) + '. Poszukaj nowszego lub sprawdź wykaz PTPiREE.');
       }
@@ -198,7 +256,8 @@
     /* Krok 3: zgłoszenie i podpisy */
     if (!s.zgl.dotyczy.length) B(3, 'zgl.dotyczy', 'Zaznacz, czego dotyczy zgłoszenie (część VI)');
     if (wym(3, 'zgl.termin', s.zgl.termin, 'przewidywany termin rozpoczęcia') && dni(dp, s.zgl.termin) < 30) B(3, 'zgl.termin', 'Termin musi przypadać co najmniej 30 dni po dostarczeniu zgłoszenia');
-    if (s.zgl.prosument === 'nie') U(3, 'zgl.prosument', 'Część XII (sprzedawca energii) trzeba uzupełnić ręcznie, prototyp jej nie obsługuje.');
+    if (s.zgl.prosument === 'nie' && !s.zgl.sprzedawca) U(3, 'zgl.sprzedawca', 'Klient nie jest prosumentem. Wybierz, komu zaoferuje energię (część XII).');
+    if (s.zgl.prosument === 'nie' && s.zgl.sprzedawca) wym(3, 'zgl.sprzedawcaNazwa', s.zgl.sprzedawcaNazwa, 'nazwa sprzedawcy');
     if ((s.zgl.przerwyAw || s.zgl.przerwyPl) && !k.email.trim() && !k.tel.trim()) B(3, 'zgl.przerwy', 'Zgoda na powiadomienia wymaga e-maila lub telefonu klienta');
     if (wym(3, 'kontakt.nazwa', s.kontakt.nazwa, 'osoba zgłaszająca')) {
       const uprawnieni = (profil.pelnomocnicy || []).map(x => x.trim().toLowerCase());
@@ -207,7 +266,7 @@
     mail(3, 'kontakt.email', s.kontakt.email, 'osoba zgłaszająca');
     tel(3, 'kontakt.tel', s.kontakt.tel, 'osoba zgłaszająca');
     wym(3, 'podpis.miejscowosc', s.podpis.miejscowosc, 'miejscowość przy podpisach');
-    if (wym(3, 'podpis.data', s.podpis.data, 'data przy podpisach') && s.podpis.data < dzis()) U(3, 'podpis.data', 'Data przy podpisach jest wcześniejsza niż dzisiejsza.');
+    if (wym(3, 'podpis.data', s.podpis.data, 'data przy podpisach') && s.obieg.status === 'przygotowanie' && s.podpis.data < dzis()) U(3, 'podpis.data', 'Data przy podpisach jest wcześniejsza niż dzisiejsza.');
     if (!s.podpis.forma) U(3, 'podpis.forma', 'Nie wybrano formy „zapoznałem/zapoznałam”, trzeba będzie skreślić ręcznie.');
     wym(3, 'instalator.firma', i.firma, 'firma instalatora');
     wym(3, 'instalator.nazwa', i.nazwa, 'imię i nazwisko instalatora');
@@ -223,6 +282,8 @@
       if (!i.wazneDo) U(3, 'instalator.wazneDo', 'Brak daty ważności uprawnień SEP');
       else if (i.wazneDo < dp) B(3, 'instalator.wazneDo', 'Uprawnienia SEP straciły ważność ' + dataPL(i.wazneDo));
     }
+    if (s.obieg.status === 'wyslane' && !s.obieg.wyslano) U(5, 'obieg.wyslano', 'Wpisz datę wysłania, aby pilnować 30 dni.');
+    if (s.obieg.status === 'uzupelnienie' && !s.obieg.terminUzup) U(5, 'obieg.terminUzup', 'Wpisz termin uzupełnienia z pisma Energi.');
     return w;
   };
 
@@ -275,6 +336,10 @@
     r['Group4'] = s.siec.fazy;
     r['Group479'] = s.zgl.prosument === 'tak' ? 'Choice1' : '2';
     r['Group2'] = s.zgl.cel;
+    if (s.zgl.prosument === 'nie' && s.zgl.sprzedawca) {
+      r['Group3'] = s.zgl.sprzedawca;
+      t[s.zgl.sprzedawca === 'Choice1' ? 'Sprzedawca' : 'Sprzedawca_zobowiazany'] = s.zgl.sprzedawcaNazwa;
+    }
 
     // Załączniki A i B, daty
     const d = dataPL(s.podpis.data), m = s.podpis.miejscowosc;
@@ -310,8 +375,9 @@
     x[s.zgl.rozpoczecie === 'dostarczanie' ? 'Text3' : 'Text8'] = true;
     x['Text4'] = x['Text1'] = true; // „upoważnienie”, bo działamy na podstawie pełnomocnictwa
     if (s.podpis.forma) x[s.podpis.forma === 'm' ? 'Text7' : 'Text6'] = true;
+    if (s.zgl.postacEl) x[s.zgl.postacEl === 'tak' ? 'Text29' : 'Text28'] = true; // część XIII
     return { teksty: t, liczby: l, zaznacz: z, radio: r, skresl: x };
   };
 
-  Object.assign(O, { cyfry, liczba, kw, dataPL, dni, dzis, peselOk, nipOk, ppeOk, ppeKontrolna, DOTYCZY, nowaSprawa, adresKlienta, oblicz, zalaczniki, sprawdz, mapa });
+  Object.assign(O, { cyfry, liczba, kw, dataPL, dni, dzis, peselOk, nipOk, ppeOk, ppeKontrolna, DOTYCZY, STATUSY, dodajDni, termin, pustaBiblioteka, ustawKatalog, pelnomocnicy, zBiblioteki, nowaSprawa, adresKlienta, oblicz, zalaczniki, sprawdz, mapa });
 })(globalThis);

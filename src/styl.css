@@ -19,8 +19,51 @@ button:disabled { opacity: .55; cursor: default; }
 
 .gora { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; justify-content: space-between; padding: 10px 20px; background: var(--karta); border-bottom: 1px solid var(--linia); }
 .gora h1 { margin: 0; font-size: 18px; }
-.gora h1 span { margin-left: 8px; font-size: 14px; font-weight: 400; color: var(--cichy); }
-.gora-akcje { display: flex; flex-wrap: wrap; gap: 8px; }
+.menu { display: flex; gap: 4px; margin-right: auto; }
+.menu button { border-color: transparent; background: none; }
+.menu button:hover { background: #f3f5f7; }
+.menu [aria-current=page] { background: #e8ebee; font-weight: 600; }
+#folder-info { color: var(--cichy); font-size: 14px; }
+
+.ekran { flex: 1; min-height: 0; overflow: auto; padding: 20px max(20px, calc((100% - 1160px) / 2)); }
+.powitanie { max-width: 640px; padding: 24px; }
+.powitanie h2 { font-size: 20px; }
+.przyciski { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.powitanie .opis { margin: 16px 0 0; }
+.blok-gora { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.filtry { display: grid; grid-template-columns: minmax(200px, 1fr) 240px auto; gap: 12px; align-items: end; margin-bottom: 12px; }
+.przewijane { overflow-x: auto; }
+.tabela { width: 100%; border-collapse: collapse; }
+.tabela th { padding: 8px 10px; text-align: left; font-size: 14px; font-weight: 600; color: var(--cichy); }
+.tabela td { padding: 8px 10px; border-top: 1px solid var(--linia); }
+.tabela tbody tr:not(.grupa):hover { background: #f7f8f9; }
+.tabela .grupa th { padding-top: 18px; color: var(--tusz); }
+.tabela .grupa th:not(:nth-child(2)) { color: var(--cichy); font-weight: 400; }
+.tabela td.przyciski { flex-wrap: nowrap; }
+.tabela input[type=checkbox] { width: 17px; height: 17px; margin: 0; vertical-align: -3px; accent-color: var(--akcent); }
+button.odnosnik { min-height: 0; padding: 2px 0; border: 0; background: none; color: var(--akcent); font-weight: 600; text-align: left; white-space: normal; }
+button.odnosnik:hover { text-decoration: underline; }
+.znacznik { padding: 2px 8px; border-radius: 10px; font-size: 14px; white-space: nowrap; background: #e8ebee; }
+.znacznik.zle, .st-uzupelnienie { background: var(--blad-tlo); color: var(--blad); }
+.znacznik.blisko, .st-podpis, .st-wysylka { background: var(--uwaga-tlo); color: var(--uwaga); }
+.znacznik.ok, .st-przylaczone { background: var(--ok-tlo); color: var(--ok); }
+.st-wyslane { background: #e4eefb; color: #1b4f91; }
+.wpisy { margin: 0; padding: 0; list-style: none; }
+.wpisy li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 12px 0; border-top: 1px solid var(--linia); }
+.wpisy p { margin: 3px 0; }
+.stan { color: var(--cichy); font-size: 14px; }
+.pliki { display: inline-flex; flex-wrap: wrap; gap: 2px 10px; }
+.plik { display: inline-flex; align-items: center; }
+.plik button { min-height: 28px; padding: 2px 4px; font-size: 14px; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.pasek-kart > span { margin-right: auto; }
+.pasek-kart { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; color: var(--cichy); }
+
+#ekran-sprawa { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sprawa-gora { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 20px 8px 6px; background: var(--karta); border-bottom: 1px solid var(--linia); }
+.sprawa-gora h2 { margin: 0 auto 0 0; font-size: 17px; overflow-wrap: anywhere; }
+.sprawa-gora label { color: var(--cichy); font-size: 14px; }
+.sprawa-gora select { min-height: 34px; padding: 4px 8px; border: 1px solid var(--linia-pola); border-radius: 6px; background: #fff; color: var(--tusz); }
+#stan-zapisu { color: var(--cichy); font-size: 14px; }
 .pasek { margin: 0; padding: 8px 20px; background: var(--uwaga-tlo); color: var(--uwaga); border-bottom: 1px solid var(--linia); }
 .pasek.zly { background: var(--blad-tlo); color: var(--blad); }
 
@@ -97,16 +140,20 @@ legend + * { clear: both; }
 .dalej { display: flex; justify-content: space-between; }
 dialog { max-width: 420px; padding: 20px; border: 1px solid var(--linia); border-radius: 10px; }
 dialog::backdrop { background: rgb(20 24 30 / .45); }
+dialog.szeroki { width: min(720px, calc(100vw - 32px)); max-width: none; }
+dialog h2 { margin: 0 0 14px; font-size: 18px; }
+dialog menu { margin-top: 18px !important; }
 dialog p { margin: 0 0 16px; } dialog menu { display: flex; justify-content: flex-end; gap: 8px; margin: 0; padding: 0; }
 
 @media (max-width: 980px) {
   html, body { height: auto; }
+  .ekran { overflow: visible; }
   main { grid-template-columns: minmax(0, 1fr); }
   .podglad { height: 55vh; border-right: 0; border-bottom: 1px solid var(--linia); }
   form#formularz { overflow: visible; }
 }
 @media (max-width: 560px) {
-  .siatka, .urzadzenie, .urzadzenie .dol { grid-template-columns: minmax(0, 1fr); }
+  .siatka, .urzadzenie, .urzadzenie .dol, .filtry { grid-template-columns: minmax(0, 1fr); }
   .siatka > * { grid-column: auto; }
   .urzadzenie .usun { margin-top: 0; }
 }

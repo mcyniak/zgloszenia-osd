@@ -12,7 +12,7 @@ h = wstaw(h, '/*SZABLON*/', czytaj('szablon/energa-2026-07-15.pdf', 'base64'));
 h = wstaw(h, '/*CZCIONKA*/', czytaj('node_modules/@expo-google-fonts/pt-sans-narrow/400Regular/PTSansNarrow_400Regular.ttf', 'base64'));
 h = wstaw(h, '<!--SKRYPTY-->', [
   '<script src="profil-firmy.js"></script>',
-  ...['node_modules/pdf-lib/dist/pdf-lib.min.js', 'node_modules/@pdf-lib/fontkit/dist/fontkit.umd.min.js', 'src/katalog.js', 'src/logika.js', 'src/pdf.js', 'src/przyklad.js', 'src/app.js'].map(p => skrypt(czytaj(p).replace(/^\/\/# sourceMappingURL.*$/gm, ''))),
+  ...['node_modules/pdf-lib/dist/pdf-lib.min.js', 'node_modules/@pdf-lib/fontkit/dist/fontkit.umd.min.js', 'src/katalog.js', 'src/logika.js', 'src/pdf.js', 'src/przyklad.js', 'src/folder.js', 'src/ui.js', 'src/biblioteka.js', 'src/app.js'].map(p => skrypt(czytaj(p).replace(/^\/\/# sourceMappingURL.*$/gm, ''))),
 ].join('\n'));
 fs.mkdirSync(path.join(K, 'dist'), { recursive: true });
 fs.writeFileSync(path.join(K, 'dist/Zgloszenia-OSD.html'), h);

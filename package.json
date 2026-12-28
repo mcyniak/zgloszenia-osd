@@ -2,11 +2,12 @@
   "name": "zgloszenia-osd",
   "version": "0.1.0",
   "private": true,
-  "description": "Lokalny prototyp do przygotowania zgłoszeń mikroinstalacji (Energa)",
+  "description": "Lokalna aplikacja do przygotowania zgłoszeń mikroinstalacji (Energa)",
   "scripts": {
     "szablon": "node narzedzia/przygotuj-szablon.cjs",
     "build": "node narzedzia/build.cjs",
-    "test": "node --test testy/logika.test.cjs"
+    "test": "node --test testy/logika.test.cjs testy/biblioteka.test.cjs",
+    "test:przegladarka": "node testy/przegladarka.cjs"
   },
   "devDependencies": {
     "@expo-google-fonts/pt-sans-narrow": "0.4.1",
