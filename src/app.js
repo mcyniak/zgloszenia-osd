@@ -173,13 +173,16 @@
   };
   const wstawOsobe = z => { Object.assign(S.kontakt, { nazwa: z.nazwa, email: z.email, tel: z.tel }); S.podpis.forma = z.forma || ''; };
   const wstawInstalatora = z => { for (const k of Object.keys(S.instalator)) S.instalator[k] = z[k] ?? ''; };
+  const polaczZapamietany = async () => {
+    try { return await F.polacz(zapamietany.uchwyt); } catch (e) { if (e.brakFolderu) { zapamietany = null; await rysujSprawy(); } throw e; }
+  };
   const nowaSprawa = async () => {
     if (!(await moznaWyjsc())) return;
     // Bez folderu sprawa zniknęłaby po zamknięciu okna, więc najpierw pytamy o miejsce zapisu
     if (!F.podlaczony && F.obslugiwany()) {
       const jest = !!zapamietany;
       if (await zapytaj('Sprawy zapisują się w folderze, a teraz żaden nie jest otwarty.', jest ? 'Otwórz „' + zapamietany.nazwa + '”' : 'Wybierz folder', 'Pracuj bez zapisywania')) {
-        if (jest) { if (!(await F.polacz(zapamietany.uchwyt))) throw new Error('Bez zgody na zapis nie da się otworzyć folderu.'); } else await F.wybierz();
+        if (jest) { if (!(await polaczZapamietany())) throw new Error('Bez zgody na zapis nie da się otworzyć folderu.'); } else await F.wybierz();
         await rysujSprawy();
       }
     }
@@ -472,7 +475,7 @@
   };
   const poPolaczeniu = async () => { await wczytajBiblioteke(); await rysujSprawy(); };
   $('#wybierz-folder').onclick = $('#zmien-folder').onclick = e => zajety(e.currentTarget, async () => { await F.wybierz(); await poPolaczeniu(); });
-  $('#polacz-folder').onclick = e => zajety(e.currentTarget, async () => { if (await F.polacz(zapamietany.uchwyt)) await poPolaczeniu(); else powiedz('Bez zgody na zapis nie da się otworzyć folderu.', true); });
+  $('#polacz-folder').onclick = e => zajety(e.currentTarget, async () => { if (await polaczZapamietany()) await poPolaczeniu(); else powiedz('Bez zgody na zapis nie da się otworzyć folderu.', true); });
   $('#odswiez-liste').onclick = rysujSprawy;
   $('#szukaj').oninput = $('#filtr').onchange = filtruj;
   $('#filtr').append(...[['aktywne', 'Aktywne'], ['', 'Wszystkie'], ...O.STATUSY].map(([v, t]) => el('option', { value: v, textContent: t })));

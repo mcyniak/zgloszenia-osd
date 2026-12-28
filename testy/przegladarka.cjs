@@ -81,7 +81,7 @@ const bezFolderu = async (b, skan) => {
 const wFolderze = async (b, skan) => {
   const serwer = http.createServer((q, r) => (q.url === '/app.html' ? r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(fs.readFileSync(html)) : r.writeHead(404).end())).listen(0);
   const c = await b.newContext({ viewport: { width: 1440, height: 900 } }), url = 'http://localhost:' + serwer.address().port + '/app.html';
-  await c.addInitScript(x => { globalThis.PROFIL_FIRMY = x; globalThis.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Zgloszenia testowe', { create: true }); }, PROFIL);
+  await c.addInitScript(x => { globalThis.PROFIL_FIRMY = x; globalThis.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Zgloszenia testowe', { create: true }); const q = FileSystemHandle.prototype.queryPermission; FileSystemHandle.prototype.queryPermission = function (o) { return sessionStorage.getItem('pytaj') ? Promise.resolve('prompt') : q.call(this, o); }; }, PROFIL);
   const p = await c.newPage(), koniec = sledz(p), h = pomocnicy(p);
   await p.goto(url); await p.click('#nowa'); await p.click('dialog button:has-text("Wybierz folder")'); await p.waitForSelector('#ekran-sprawa:visible'); // pytanie o folder przed pierwszą sprawą
   await p.click('#powrot'); await p.waitForSelector('#lista-spraw:visible');
@@ -149,6 +149,14 @@ const wFolderze = async (b, skan) => {
   await p.click('#przyklad'); await h.wpisz('klient.nr', '99'); await p.waitForTimeout(1300); await p.click('#powrot'); await p.waitForTimeout(500); assert.equal(await p.locator('#tabela-spraw tr').count(), 2);
   await p.evaluate(async () => { const s = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Zgloszenia testowe')).getDirectoryHandle('Sprawy'), u = await (await s.getDirectoryHandle('zepsuta', { create: true })).getFileHandle('sprawa.json', { create: true }), w = await u.createWritable(); await w.write('{"x"'); await w.close(); });
   await p.click('#odswiez-liste'); await p.waitForSelector('text=nie da się odczytać');
+
+  // Zapamiętany folder usunięto: jasny komunikat, a sprawa nie otwiera się bez możliwości zapisu
+  const usunFolder = () => p.evaluate(async () => (await navigator.storage.getDirectory()).removeEntry('Zgloszenia testowe', { recursive: true }));
+  await p.evaluate(() => sessionStorage.setItem('pytaj', '1')); await p.reload(); await p.waitForSelector('#polacz-folder:visible'); await usunFolder();
+  await p.click('#nowa'); await p.click('dialog button:has-text("Otwórz")'); await p.waitForSelector('.pasek.zly');
+  assert.match(await p.locator('#pasek').innerText(), /już nie ma/); assert.ok(await p.locator('#ekran-sprawa').isHidden()); assert.ok(await p.locator('#polacz-folder').isHidden());
+  await p.click('#wybierz-folder'); await p.waitForSelector('#lista-spraw:visible'); await usunFolder(); await p.evaluate(() => sessionStorage.removeItem('pytaj')); await p.reload(); await p.waitForSelector('#wybierz-folder:visible'); assert.ok(await p.locator('#polacz-folder').isHidden());
+  await p.click('#wybierz-folder'); await p.waitForSelector('#lista-spraw:visible');
 
   // Wąskie okno
   await p.setViewportSize({ width: 420, height: 900 });

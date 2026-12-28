@@ -55,8 +55,13 @@
   };
 
   const podlacz = async uchwyt => {
+    try { await uchwyt.getDirectoryHandle('Sprawy', { create: true }); } catch (e) {
+      if (e.name !== 'NotFoundError') throw e;
+      // Zapamiętany folder usunięto lub przeniesiono. Bez tego sprawa otworzyłaby się, ale nie dała zapisać.
+      await wBazie('readwrite', s => s.delete('folder')).catch(() => {});
+      throw Object.assign(new Error('Folderu „' + uchwyt.name + '” już nie ma w tym miejscu. Wybierz inny folder na sprawy.'), { brakFolderu: true });
+    }
     korzen = uchwyt;
-    await katalog('Sprawy', true);
     await katalog('Biblioteka/Pliki', true);
     await wBazie('readwrite', s => s.put(uchwyt, 'folder')).catch(() => {}); // bez zapamiętania też da się pracować
   };
@@ -71,7 +76,7 @@
       const h = await wBazie('readonly', s => s.get('folder')).catch(() => null);
       if (!h) return null;
       const gotowy = (await h.queryPermission({ mode: 'readwrite' })) === 'granted';
-      if (gotowy) await podlacz(h);
+      if (gotowy) try { await podlacz(h); } catch (e) { if (e.brakFolderu) return null; throw e; }
       return { nazwa: h.name, gotowy, uchwyt: h };
     },
     async polacz(h) {
