@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' file:; style-src 'unsafe-inline'; img-src data: blob:; frame-src blob:; object-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Zgłoszenia OSD – Energa</title>
+<style>/*STYL*/</style>
+</head>
+<body>
+<header class="gora">
+  <h1>Zgłoszenie mikroinstalacji <span>Energa-Operator, wzór od 15.07.2026</span></h1>
+  <div class="gora-akcje">
+    <button type="button" id="nowa">Nowa sprawa</button>
+    <button type="button" id="wczytaj">Wczytaj sprawę</button>
+    <button type="button" id="zapisz">Zapisz sprawę</button>
+    <button type="button" id="przyklad" class="cichy">Przykład</button>
+    <input type="file" id="plik-sprawy" accept=".json" hidden>
+  </div>
+</header>
+<p id="pasek" class="pasek" role="status" hidden></p>
+
+<main>
+  <section class="podglad" aria-label="Podgląd dokumentu">
+    <div class="podglad-gora">
+      <div class="przelacznik" role="group" aria-label="Co pokazać">
+        <button type="button" data-widok="skan" aria-pressed="true">Skan danych</button>
+        <button type="button" data-widok="pdf" aria-pressed="false">Wypełniony formularz</button>
+      </div>
+      <button type="button" id="otworz-skan">Otwórz skan</button>
+      <button type="button" id="odswiez-pdf" hidden>Odśwież</button>
+      <input type="file" id="plik-skanu" accept=".pdf,.jpg,.jpeg,.png" hidden>
+    </div>
+    <div class="podglad-tresc" id="strefa">
+      <div class="pusto" id="pusto">
+        <p><strong>Otwórz skan „Dane do zgłoszenia”</strong></p>
+        <p>Będzie widoczny obok pól podczas przepisywania. Możesz go też tu upuścić.</p>
+      </div>
+      <iframe id="ramka-skan" title="Skan danych do zgłoszenia" hidden></iframe>
+      <iframe id="ramka-pdf" title="Wypełniony formularz" hidden></iframe>
+    </div>
+  </section>
+
+  <section class="praca">
+    <nav class="kroki" aria-label="Kroki">
+      <button type="button" data-krok="1">Klient <b hidden></b></button>
+      <button type="button" data-krok="2">Urządzenia <b hidden></b></button>
+      <button type="button" data-krok="3">Zgłoszenie i podpisy <b hidden></b></button>
+      <button type="button" data-krok="4">Kontrola i pliki</button>
+    </nav>
+
+    <form id="formularz" autocomplete="off" novalidate>
+
+      <div data-panel="1">
+        <fieldset>
+          <legend>Klient</legend>
+          <div class="siatka">
+            <label class="pole s2">Rodzaj<select data-p="klient.typ"><option value="osoba">Osoba prywatna</option><option value="firma">Firma lub instytucja</option></select></label>
+            <label class="pole s4"><span id="et-nazwa">Imię i nazwisko</span><input data-p="klient.nazwa"></label>
+            <label class="pole s2"><span id="et-id">PESEL</span><input data-p="klient.id" inputmode="numeric" class="cyfry"><small>Tylko do kontroli. Nie trafia do PDF ani do zapisanej sprawy.</small></label>
+            <label class="pole s2">E-mail<input data-p="klient.email" type="email"></label>
+            <label class="pole s2">Telefon<input data-p="klient.tel" inputmode="tel" class="cyfry"></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Adres klienta</legend>
+          <div class="siatka">
+            <label class="pole s1">Kod<input data-p="klient.kod" placeholder="00-000" class="cyfry"></label>
+            <label class="pole s2">Poczta<input data-p="klient.poczta" placeholder="jeśli inna niż miejscowość"></label>
+            <label class="pole s3">Miejscowość<input data-p="klient.miejscowosc"></label>
+            <label class="pole s4">Ulica<input data-p="klient.ulica" placeholder="puste, jeśli wieś nie ma ulic"></label>
+            <label class="pole s1">Nr domu<input data-p="klient.nr"></label>
+            <label class="pole s1">Nr lokalu<input data-p="klient.lokal"></label>
+          </div>
+          <p class="wynik">W formularzu: <output id="adres-wynik"></output></p>
+          <label class="zaznacz"><input type="checkbox" data-p="koresp.taki"> Adres korespondencyjny taki sam</label>
+          <div data-gdy="koresp.taki=false" class="siatka"><label class="pole s6">Adres korespondencyjny<input data-p="koresp.adres"></label></div>
+          <label class="zaznacz"><input type="checkbox" data-p="lok.taki"> Instalacja pod tym samym adresem</label>
+          <div data-gdy="lok.taki=false" class="siatka">
+            <label class="pole s2">Gmina<input data-p="lok.gmina"></label>
+            <label class="pole s3">Miejscowość<input data-p="lok.miejscowosc"></label>
+            <label class="pole s1">Kod<input data-p="lok.kod" class="cyfry"></label>
+            <label class="pole s4">Ulica<input data-p="lok.ulica"></label>
+            <label class="pole s2">Nr budynku, lokalu lub działki<input data-p="lok.nr"></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Przyłącze</legend>
+          <div class="siatka">
+            <label class="pole s4">Numer PPE<input data-p="siec.ppe" inputmode="numeric" class="cyfry"></label>
+            <label class="pole s2">Numer licznika<input data-p="siec.licznik" class="cyfry"></label>
+            <label class="pole s2">Moc przyłączeniowa [kW]<input data-p="siec.moc" inputmode="decimal" class="cyfry"></label>
+            <label class="pole s2">Zabezpieczenie<input data-p="siec.zabezp"></label>
+            <label class="pole s2">Instalacja<select data-p="siec.fazy"><option value="1">trójfazowa</option><option value="0">jednofazowa</option></select></label>
+            <label class="pole s2">Taryfa<select data-p="siec.taryfa"><option value="G">G lub C1x</option><option value="BC2">B lub C2x</option></select></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Pełnomocnictwo klienta</legend>
+          <label class="zaznacz pole"><input type="checkbox" data-p="potw.dane"> Nazwisko i PESEL/NIP zgadzają się z pełnomocnictwem</label>
+          <label class="zaznacz pole"><input type="checkbox" data-p="potw.osd"> Na pełnomocnictwie zaznaczono Energę</label>
+          <label class="zaznacz pole"><input type="checkbox" data-p="potw.podpis"> Jest podpis klienta i data</label>
+        </fieldset>
+      </div>
+
+      <div data-panel="2" hidden>
+        <fieldset>
+          <legend>Urządzenia</legend>
+          <p class="opis">Wpisz też to, co klient już ma. Istniejący falownik zmienia łączną moc i może wymagać integratora.</p>
+          <div id="urzadzenia"></div>
+          <p class="kom" data-kom="urzadzenia"></p>
+          <div class="dodaj">
+            <button type="button" data-dodaj="modul">+ Moduły</button>
+            <button type="button" data-dodaj="falownik">+ Falownik</button>
+            <button type="button" data-dodaj="magazyn">+ Magazyn</button>
+            <button type="button" data-dodaj="istniejaca">+ Istniejąca instalacja PV</button>
+          </div>
+        </fieldset>
+        <section class="bilans" aria-live="polite">
+          <div class="bilans-suma"><span>Łączna moc zainstalowana</span><strong id="b-suma">0,00 kW</strong></div>
+          <dl>
+            <div><dt>Moduły</dt><dd id="b-pv"></dd></div>
+            <div><dt>Falowniki</dt><dd id="b-fal"></dd></div>
+            <div><dt>Magazyn</dt><dd id="b-mag"></dd></div>
+          </dl>
+          <p id="b-opis"></p>
+          <p class="kom" data-kom="lacznie"></p>
+          <label class="pole" id="b-reczne">Magazyn w łącznej mocy<select data-p="liczenie"><option value="auto">Według reguły z formularza</option><option value="tak">Zawsze doliczaj</option><option value="nie">Nie doliczaj</option></select></label>
+        </section>
+        <fieldset id="sekcja-integrator">
+          <legend>Integrator</legend>
+          <p class="opis">Wymagany, bo w instalacji jest więcej niż jeden falownik.</p>
+          <div class="siatka">
+            <label class="pole s3">Producent<input data-p="integrator.producent"></label>
+            <label class="pole s3">Typ lub model<input data-p="integrator.typ"></label>
+          </div>
+          <button type="button" id="wstaw-integrator">Wstaw Kensol Smart EMS</button>
+        </fieldset>
+        <fieldset id="sekcja-certyfikat">
+          <legend>Certyfikat falownika</legend>
+          <label class="zaznacz pole"><input type="checkbox" data-p="potw.ptpiree"> Sprawdzono: nowy falownik jest w aktualnym wykazie PTPiREE</label>
+        </fieldset>
+        <fieldset id="sekcja-zalc">
+          <legend>Załącznik C: magazyn energii</legend>
+          <p class="opis">Wartości z karty katalogowej uzupełniają się po wyborze modelu. Można je poprawić.</p>
+          <div class="siatka">
+            <label class="pole s2">Producent<input data-p="zalC.producent"></label>
+            <label class="pole s4">Typ zasobnika<input data-p="zalC.typ"></label>
+            <label class="pole s2">Technologia<input data-p="zalC.technologia"></label>
+            <label class="pole s2">Moc jednego zasobnika [kW]<input data-p="zalC.mocZ" inputmode="decimal" class="cyfry"></label>
+            <label class="pole s2">Liczba zasobników<input data-p="zalC.liczba" inputmode="numeric" class="cyfry"></label>
+            <label class="pole s2">Łączna moc [kW]<input data-p="zalC.mocL" inputmode="decimal" class="cyfry"></label>
+            <label class="pole s2">Pojemność nominalna [kWh]<input data-p="zalC.poj" inputmode="decimal" class="cyfry"></label>
+            <label class="pole s2">Sprawność cyklu [%]<input data-p="zalC.spraw" inputmode="decimal" class="cyfry"></label>
+            <label class="pole s2">Maks. ładowanie [kW]<input data-p="zalC.lad" inputmode="decimal" class="cyfry"></label>
+            <label class="pole s2">Maks. rozładowanie [kW]<input data-p="zalC.rozl" inputmode="decimal" class="cyfry"></label>
+            <label class="pole s2">Typ falownika<input data-p="zalC.typFal"></label>
+            <label class="pole s2">Liczba faz<input data-p="zalC.fazy" inputmode="numeric" class="cyfry"></label>
+          </div>
+        </fieldset>
+      </div>
+
+      <div data-panel="3" hidden>
+        <fieldset>
+          <legend>Zgłoszenie</legend>
+          <div class="siatka">
+            <label class="pole s6">Potraktować pismo jako<select data-p="zgl.tryb"><option value="3">zgłoszenie przyłączenia</option><option value="4">wniosek o określenie warunków</option><option value="5">zgłoszenie, a gdy nie spełnia warunków – wniosek</option></select></label>
+          </div>
+          <div class="pole" role="group" aria-labelledby="et-dotyczy">
+            <span id="et-dotyczy">Dotyczy (część VI)</span>
+            <div id="dotyczy"></div>
+            <p class="kom" data-kom="zgl.dotyczy"></p>
+          </div>
+          <div class="siatka">
+            <label class="pole s2">Termin rozpoczęcia<input type="date" data-p="zgl.termin"></label>
+            <label class="pole s4">Dotyczy<select data-p="zgl.rozpoczecie"><option value="dostarczanie">dostarczania energii</option><option value="pobor">poboru energii</option></select></label>
+            <label class="pole s2">Miejsce to<select data-p="zgl.nieruchomosc"><option value="nieruchomosc">nieruchomość</option><option value="obiekt">obiekt</option><option value="lokal">lokal</option></select></label>
+            <label class="pole s2">Klient jest prosumentem<select data-p="zgl.prosument"><option value="tak">tak</option><option value="nie">nie</option></select></label>
+            <label class="pole s2">Energia na potrzeby<select data-p="zgl.cel"><option value="Choice4">gospodarstwa domowego</option><option value="Choice5">działalności gospodarczej</option><option value="Choice1">inne</option></select></label>
+            <label class="pole s6">Dodatkowe uwagi<textarea data-p="zgl.uwagi" rows="2"></textarea></label>
+          </div>
+          <p class="etykieta">Zgoda klienta na powiadomienia o przerwach (dobrowolna)</p>
+          <label class="zaznacz"><input type="checkbox" data-p="zgl.przerwyAw"> awaryjnych</label>
+          <label class="zaznacz"><input type="checkbox" data-p="zgl.przerwyPl"> planowanych</label>
+          <p class="kom" data-kom="zgl.przerwy"></p>
+        </fieldset>
+        <fieldset>
+          <legend>Osoba zgłaszająca i podpisy</legend>
+          <div class="siatka">
+            <label class="pole s2">Imię i nazwisko<input data-p="kontakt.nazwa"></label>
+            <label class="pole s2">E-mail<input data-p="kontakt.email" type="email"></label>
+            <label class="pole s2">Telefon<input data-p="kontakt.tel" class="cyfry"></label>
+            <label class="pole s2">Miejscowość przy podpisach<input data-p="podpis.miejscowosc"></label>
+            <label class="pole s2">Data przy podpisach<input type="date" data-p="podpis.data"></label>
+            <label class="pole s2">Forma oświadczenia<select data-p="podpis.forma"><option value="">wybierz</option><option value="k">zapoznałam się</option><option value="m">zapoznałem się</option></select></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Instalator (Załącznik B)</legend>
+          <div class="siatka">
+            <label class="pole s4">Firma<input data-p="instalator.firma"></label>
+            <label class="pole s2">PESEL lub NIP<input data-p="instalator.id" class="cyfry"></label>
+            <label class="pole s2">Imię i nazwisko<input data-p="instalator.nazwa"></label>
+            <label class="pole s2">Telefon<input data-p="instalator.tel" class="cyfry"></label>
+            <label class="pole s2">E-mail<input data-p="instalator.email" type="email"></label>
+            <label class="pole s4">Ulica<input data-p="instalator.ulica"></label>
+            <label class="pole s1">Nr domu<input data-p="instalator.nr"></label>
+            <label class="pole s1">Nr lokalu<input data-p="instalator.lokal"></label>
+            <label class="pole s1">Kod<input data-p="instalator.kod" class="cyfry"></label>
+            <label class="pole s3">Miejscowość<input data-p="instalator.miejscowosc"></label>
+            <label class="pole s2">Gmina<input data-p="instalator.gmina"></label>
+            <label class="pole s2">Świadectwo D (dozór)<input data-p="instalator.dozor"></label>
+            <label class="pole s2">Świadectwo E (eksploatacja)<input data-p="instalator.eksploatacja"></label>
+            <label class="pole s2">D i E ważne do<input type="date" data-p="instalator.wazneDo"></label>
+            <label class="pole s3">Certyfikat instalatora OZE<input data-p="instalator.certOze"></label>
+            <label class="pole s3">Uprawnienia budowlane<input data-p="instalator.budowlane"></label>
+          </div>
+        </fieldset>
+      </div>
+
+      <div data-panel="4" hidden>
+        <section class="blok">
+          <h2>Kontrola</h2>
+          <div id="lista-kontroli"></div>
+        </section>
+        <section class="blok">
+          <h2>1. Formularz do podpisu</h2>
+          <p class="opis">Podpisy odręczne: zgłaszający na str. 6, 8 i 11, instalator na str. 10. Stronę 11 podpisuje się tylko, gdy w instalacji jest magazyn.</p>
+          <button type="button" class="glowny" id="pobierz-pdf">Pobierz PDF do podpisu</button>
+        </section>
+        <section class="blok">
+          <h2>2. Pliki do formularza Energi</h2>
+          <label class="zaznacz"><input type="checkbox" id="jeden-skan" checked> Zgłoszenie, pełnomocnictwa i uprawnienia są w jednym skanie</label>
+          <ul id="zalaczniki" class="zalaczniki"></ul>
+          <button type="button" class="glowny" id="pobierz-zip">Pobierz komplet (ZIP)</button>
+          <p class="opis">Aplikacja niczego nie wysyła. Pliki z paczki dołącz ręcznie na stronie Energi.</p>
+        </section>
+      </div>
+
+      <div class="dalej"><button type="button" id="wstecz">Wstecz</button><button type="button" id="dalej" class="glowny">Dalej</button></div>
+    </form>
+  </section>
+</main>
+
+<dialog id="pytanie"><form method="dialog"><p></p><menu><button value="nie">Anuluj</button><button value="tak" class="glowny"></button></menu></form></dialog>
+
+<script type="text/plain" id="dane-szablon">/*SZABLON*/</script>
+<script type="text/plain" id="dane-czcionka">/*CZCIONKA*/</script>
+<!--SKRYPTY-->
+</body>
+</html>

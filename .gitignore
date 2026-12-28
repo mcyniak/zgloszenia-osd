@@ -1,0 +1,8 @@
+node_modules/
+dist/
+szablon/
+profil-firmy.js
+*.osd.json
+.impeccable/hook.cache.json
+*.pdf
+*.zip
