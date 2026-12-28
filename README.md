@@ -10,6 +10,12 @@ Aplikacja w jednym pliku HTML. Działa w Chrome lub Edge bez internetu, serwera 
 
 Przeglądarka pamięta folder, ale po ponownym otwarciu może poprosić o zgodę jednym kliknięciem.
 
+## Odczyt skanu
+
+**Odczytaj dane ze skanu** czyta druk „Dane do zgłoszenia instalacji do OSD” wypełniony odręcznie. Trwa to około minuty i działa bez internetu: modele są w pliku `odczyt.js` obok aplikacji, a skan nie opuszcza komputera. Każdą wartość trzeba porównać z wycinkiem skanu i zatwierdzić. PPE i PESEL sprawdza cyfra kontrolna, nazwy miejscowości lista kodów pocztowych. Nazwisko i e-mail często wymagają poprawki.
+
+Bez `odczyt.js` reszta aplikacji działa normalnie.
+
 ## Układ folderu
 
 ```
@@ -29,6 +35,8 @@ Sprawę usuwa się, kasując jej folder. Gdy dwie osoby zmienią tę samą spraw
 | `src/logika.js` | reguły, walidacja, terminy, mapowanie na pola PDF |
 | `src/katalog.js` | urządzenia wbudowane; własne dodaje się w Bibliotece |
 | `src/pdf.js` | wypełnianie formularza, scalanie skanów, ZIP |
+| `src/odczyt.js` | położenie pól na druku, wybór i sprawdzanie odczytanych wartości |
+| `src/ocr.js`, `odczyt-okno.js` | rozpoznawanie pisma w wątkach, okno sprawdzania |
 | `src/folder.js` | zapis w folderze |
 | `src/app.js`, `biblioteka.js`, `ui.js` | interfejs |
 | `szablon/` | pusty formularz Energi, wersja od 15.07.2026 |
@@ -41,18 +49,19 @@ npm test                                   # reguły i PDF
 npm run build                              # składa dist/Zgloszenia-OSD.html
 node narzedzia/wydaj.cjs "<folder roboczy>"  # aktualizuje aplikację w folderze, nie rusza spraw
 node testy/przegladarka.cjs <katalog>      # przejście w przeglądarce, fikcyjne dane
+node testy/odczyt-przegladarka.cjs <katalog> # odczyt zmyślonego skanu
 ```
 
 Nowa wersja formularza: `node narzedzia/przygotuj-szablon.cjs "<plik.pdf>"`, potem testy. Jeśli Energa zmieni nazwy pól, trzeba poprawić `mapa()` w `logika.js`.
 
 ## Poufność
 
-Aplikacja nie łączy się z siecią (blokuje to też CSP w pliku HTML) i zapisuje dane tylko we wskazanym folderze. PESEL klienta nie jest zapisywany w `sprawa.json`, ale widać go na skanach. O dostępie do folderu decydują uprawnienia zasobu, na którym leży. Katalogi `dist/` i `szablon/` są w `.gitignore`.
+Aplikacja nie łączy się z siecią (blokuje to też CSP w pliku HTML) i zapisuje dane tylko we wskazanym folderze. PESEL klienta nie jest zapisywany w `sprawa.json`, ale widać go na skanach. O dostępie do folderu decydują uprawnienia zasobu, na którym leży. Katalogi `dist/`, `szablon/` i `modele/` są w `.gitignore`.
 
 ## Ograniczenia
 
 - tylko Energa, wzór formularza od 15.07.2026
-- skan pisma odręcznego przepisuje człowiek
+- odczyt pisma działa tylko z jednym drukiem i wymaga sprawdzenia przez człowieka
 - podpisy i wysyłka poza aplikacją
 
 ## Po sklonowaniu z GitHuba
@@ -62,6 +71,13 @@ W repozytorium jest sam kod. Szablon formularza i profil firmy powstają lokalni
 ```
 npm install
 node narzedzia/przygotuj-szablon.cjs "<formularz Energi.pdf>"
+pip install onnx numpy
+python narzedzia/przygotuj-modele.py        # pobiera modele i listę kodów
+node narzedzia/build-odczyt.cjs             # składa dist/odczyt.js
 npm run build
 node narzedzia/utworz-profil.cjs "<formularz z danymi firmy.pdf>" <data ważności SEP rrrr-mm-dd>
 ```
+
+## Źródła
+
+Modele: PaddleOCR (Apache 2.0). Biblioteki: ONNX Runtime Web (MIT), PDF.js (Apache 2.0), pdf-lib (MIT). Kody pocztowe: [GeoNames](https://www.geonames.org) (CC BY 4.0).

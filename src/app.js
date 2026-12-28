@@ -403,7 +403,7 @@
   const ustawWidok = w => {
     $$('[data-widok]').forEach(b => b.setAttribute('aria-pressed', b.dataset.widok === w));
     $('#ramka-skan').hidden = w !== 'skan' || !adresy['#ramka-skan']; $('#pusto').hidden = w !== 'skan' || !!adresy['#ramka-skan'];
-    $('#ramka-pdf').hidden = w !== 'pdf'; $('#otworz-skan').hidden = w !== 'skan'; $('#odswiez-pdf').hidden = w !== 'pdf';
+    $('#ramka-pdf').hidden = w !== 'pdf'; $('#otworz-skan').hidden = w !== 'skan'; $('#czytaj-skan').hidden = w !== 'skan' || !adresy['#ramka-skan']; $('#odswiez-pdf').hidden = w !== 'pdf';
     if (w === 'pdf' && !pdfAktualny) pokazPdf();
   };
   const pokazSkan = bajty => { const t = O.typPliku(bajty); pokazW('#ramka-skan', bajty, TYPY[t], t === 'pdf' ? '#' + widokPdf() : ''); ustawWidok('skan'); };
@@ -412,6 +412,34 @@
     pokazSkan(lista[0].bajty);
     if (pliki.skan) await usunPliki('skan');
     await dodajPliki('skan', [lista[0]]);
+  });
+  /* Odczyt pisma ze skanu. Trwa kilkadziesiąt sekund, w tym czasie można dalej pracować. */
+  const wstawOdczyt = w => {
+    for (const [p, v] of [['klient.nazwa', w.nazwa], ['klient.id', w.pesel], ['klient.email', w.email], ['klient.tel', w.tel], ['siec.ppe', w.ppe], ['siec.licznik', w.licznik], ['siec.moc', w.moc], ['siec.zabezp', w.zabezp]]) if (v.trim()) { ustaw(p, v.trim()); dotkniete.add(p); }
+    if (w.pesel.trim()) S.klient.typ = 'osoba';
+    if (Object.values(w.adres).some(v => v.trim())) for (const [k, v] of Object.entries(w.adres)) S.klient[k] = v.trim(); // adres tylko w całości, bez mieszania ze starym
+    S.podpis.miejscowosc ||= S.klient.poczta || S.klient.miejscowosc;
+    if (w.wstawUrzadzenia) {
+      const zModelu = (rodzaj, id) => { const k = O.katalog[rodzaj].find(x => x.id === id); return Object.assign(nowyWiersz(rodzaj), { model: k.id, opis: k.opis, moc: zPrzecinkiem(k.moc) }); };
+      const l = [], stare = O.mocStarych(w), moc = x => (x ? zPrzecinkiem(x) : ''), nazwa = (przed, v) => (v.trim() ? przed + v.trim() : '');
+      if (w.ile.trim()) l.push({ ...nowyWiersz('modul'), ile: w.ile.trim() }); // druk nie podaje modelu nowych modułów
+      if (w.falownikModel) l.push(zModelu('falownik', w.falownikModel));
+      if (w.magazynModel) l.push(zModelu('magazyn', w.magazynModel));
+      if (w.moduly.trim() || w.ileStarych.trim()) l.push({ ...nowyWiersz('modul', 'istniejacy'), opis: nazwa('Moduły PV ', w.moduly), moc: moc(stare.modul), ile: w.ileStarych.trim() });
+      if (w.staryFalownik.trim()) l.push({ ...nowyWiersz('falownik', 'istniejacy'), opis: nazwa('Falownik ', w.staryFalownik), moc: moc(stare.falownik) });
+      S.urzadzenia = l;
+      for (const u of l) if (u.rodzaj === 'magazyn') wstawMagazyn(u, O.katalog.magazyn.find(x => x.id === u.model));
+      rysujUrzadzenia();
+    }
+    wpiszPola(); zmiana();
+  };
+  $('#czytaj-skan').onclick = e => zajety(e.currentTarget, async () => {
+    const sprawa = S, skan = pliki.skan[0];
+    const wynik = await O.odczytajSkan(skan.bajty, t => { if (S === sprawa) powiedz(t + ' Możesz w tym czasie pracować dalej.', false, 0); });
+    if (S !== sprawa || ekran !== 'sprawa') return; // otwarto już inną sprawę
+    ustawPasek();
+    const w = await O.oknoOdczytu(wynik, S.urzadzenia.length > 0);
+    if (w) { wstawOdczyt(w); idzDo(1); powiedz('Wstawiono dane ze skanu.' + (w.wstawUrzadzenia && w.ile ? ' W kroku „Urządzenia” wybierz model nowych modułów, bo druk go nie podaje.' : '')); }
   });
   $$('[data-widok]').forEach(b => (b.onclick = () => ustawWidok(b.dataset.widok)));
   $('#odswiez-pdf').onclick = pokazPdf;

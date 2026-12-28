@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' file:; style-src 'unsafe-inline'; img-src data: blob:; frame-src blob:; object-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob: file:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; frame-src blob:; object-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <title>Zgłoszenia OSD – Energa</title>
 <style>/*STYL*/</style>
 </head>
@@ -59,7 +59,7 @@
   <section class="blok pomoc">
     <h2>Jedna sprawa krok po kroku</h2>
     <ol>
-      <li><strong>Nowa sprawa.</strong> Otwórz skan „Dane do zgłoszenia” i przepisz dane klienta. Aplikacja wykryje większość literówek w PESEL i PPE, ale nazwisko, adres i e-mail porównaj ze skanem samodzielnie.</li>
+      <li><strong>Nowa sprawa.</strong> Otwórz skan „Dane do zgłoszenia” i kliknij „Odczytaj dane ze skanu”. Po około minucie porównaj odczyt z wycinkami skanu i popraw błędy. PESEL i PPE mają cyfrę kontrolną, ale nazwisko, adres i e-mail musisz sprawdzić samodzielnie.</li>
       <li><strong>Urządzenia.</strong> Wybierz modele z listy. Jeśli klient ma już fotowoltaikę, dodaj ją przyciskiem „Istniejąca instalacja PV”.</li>
       <li><strong>Zgłoszenie i podpisy.</strong> Zaznacz, czego dotyczy zgłoszenie, i podaj termin co najmniej 30 dni po wysłaniu.</li>
       <li><strong>Kontrola i pliki.</strong> Popraw błędy, przejrzyj uwagi i zapisz PDF. Wydrukuj go, zbierz podpisy i zeskanuj.</li>
@@ -71,6 +71,7 @@
     <h2>Kiedy coś nie działa</h2>
     <dl>
       <dt>Po otwarciu nie widać spraw</dt><dd>Kliknij „Otwórz folder” i zgódź się na edycję plików. Przeglądarka pyta o to ze względów bezpieczeństwa.</dd>
+      <dt>Nie da się odczytać skanu</dt><dd>Odczyt działa tylko z drukiem „Dane do zgłoszenia instalacji do OSD”. Zeskanuj całą kartkę prosto i wyraźnie, a jeśli to nie pomoże, przepisz dane ręcznie.</dd>
       <dt>Nie da się zapisać PDF</dt><dd>Zamknij ten plik w Adobe Acrobat i spróbuj ponownie.</dd>
       <dt>Ktoś zmienił tę samą sprawę</dt><dd>Aplikacja zapyta, którą wersję zostawić. Druga przepadnie, więc najpierw ustalcie, czyja jest nowsza.</dd>
       <dt>Brakuje karty lub uprawnień</dt><dd>Dodaj plik raz w Bibliotece. Dołączy się do wszystkich pasujących spraw.</dd>
@@ -95,13 +96,14 @@
         <button type="button" data-widok="skan" aria-pressed="true">Skan danych</button>
         <button type="button" data-widok="pdf" aria-pressed="false">Wypełniony formularz</button>
       </div>
+      <button type="button" id="czytaj-skan" class="glowny" hidden>Odczytaj dane ze skanu</button>
       <button type="button" id="otworz-skan">Otwórz skan</button>
       <button type="button" id="odswiez-pdf" hidden>Odśwież</button>
     </div>
     <div class="podglad-tresc" id="strefa">
       <div class="pusto" id="pusto">
         <p><strong>Otwórz skan „Dane do zgłoszenia”</strong></p>
-        <p>Będzie widoczny obok pól podczas przepisywania. Możesz go też tu upuścić.</p>
+        <p>Aplikacja odczyta z niego dane, a Ty je sprawdzisz. Możesz go też tu upuścić.</p>
       </div>
       <iframe id="ramka-skan" title="Skan danych do zgłoszenia" hidden></iframe>
       <iframe id="ramka-pdf" title="Wypełniony formularz" hidden></iframe>

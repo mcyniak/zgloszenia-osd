@@ -152,6 +152,15 @@ dialog h2 { margin: 0 0 14px; font-size: 18px; }
 dialog menu { margin-top: 18px !important; }
 dialog p { margin: 0 0 16px; } dialog menu { display: flex; justify-content: flex-end; gap: 8px; margin: 0; padding: 0; }
 
+.okno-odczytu { width: min(860px, calc(100vw - 32px)); padding: 20px 20px 0; }
+.okno-odczytu h3 { margin: 20px 0 4px; font-size: 16px; }
+.odczyt { padding: 12px 0; border-top: 1px solid var(--linia); }
+.odczyt img { display: block; max-width: 100%; height: auto; max-height: 72px; margin: 6px 0; border: 1px solid var(--linia); border-radius: 4px; }
+.odczyt > .pole { max-width: 520px; }
+.odczyt .kom { margin: 4px 0 0; }
+.kom.dobrze { color: var(--ok); }
+.okno-odczytu menu { position: sticky; bottom: 0; padding: 12px 0; background: #fff; border-top: 1px solid var(--linia); }
+
 @media (max-width: 980px) {
   html, body { height: auto; }
   .ekran { overflow: visible; }
