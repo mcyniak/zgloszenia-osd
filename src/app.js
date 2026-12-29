@@ -9,7 +9,9 @@
   const NAZWA_STATUSU = Object.fromEntries(O.STATUSY);
 
   let bib = O.pustaBiblioteka(profilFirmy);
-  let S = O.nowaSprawa(), pliki = {}, krok = 1, pdfAktualny = false, dotkniete = new Set(), odwiedzone = new Set();
+  let S = O.nowaSprawa(), pliki = {}, pdfAktualny = false, dotkniete = new Set();
+  // Etap 2 pyta tylko o braki. pytane = pola już pokazane, nie znikają po wypełnieniu; wszystko = widać cały formularz
+  let pytane = new Set(), wszystko = false, recznie = false, wszystkieBledy = false, strona = 1;
   // Odczyty skanów w tle: numer sprawy -> { bajty, stan, tekst, wynik }. zadanie = odczyt otwartej sprawy
   const odczyty = new Map(), STAN_ODCZYTU = { czeka: ['odczyt w kolejce', ''], czyta: ['odczytuję skan…', ''], gotowy: ['sprawdź odczyt', 'ok'], blad: ['odczyt się nie udał', 'zle'] };
   let zadanie = null;
@@ -125,7 +127,7 @@
       $('#wybierz-folder').hidden = !mozna; $('#polacz-folder').hidden = !mozna || !zapamietany;
       $('#wybierz-folder').classList.toggle('glowny', !zapamietany);
       if (zapamietany) $('#polacz-folder').textContent = 'Otwórz folder „' + zapamietany.nazwa + '”';
-      $('#brak-folderow').hidden = mozna;
+      $('#brak-folderow').hidden = mozna; $('#adres-sieciowy').hidden = !F.zSieci;
       return;
     }
     await zajety($('#odswiez-liste'), async () => {
@@ -154,7 +156,7 @@
   /* Otwieranie sprawy */
   const zaladuj = (stan, op = {}) => {
     S = stan; pliki = op.pliki || {}; id = op.id || null; rewizja = op.rewizja || 0; przyklad = !!op.przyklad; konflikt = false; brudne = false;
-    dotkniete = new Set(); odwiedzone = new Set(op.id && stan.klient.nazwa ? [1, 2, 3] : []); pdfAktualny = false; nauczone.clear(); zadanie = odczyty.get(id) || null;
+    dotkniete = new Set(); pytane = new Set(); wszystko = recznie = wszystkieBledy = false; strona = 1; pdfAktualny = false; nauczone.clear(); zadanie = odczyty.get(id) || null;
     O.ustawKatalog(aktBib());
     for (const r of Object.keys(adresy)) { URL.revokeObjectURL(adresy[r]); delete adresy[r]; $(r).removeAttribute('src'); }
     rysujUrzadzenia(); rysujWybory(); wpiszPola();
@@ -162,9 +164,10 @@
     $$('#dotyczy input').forEach(i => (i.checked = S.zgl.dotyczy.includes(i.value)));
     $('#zapisz').hidden = wFolderze();
     stanZapisu(id ? 'Zapisano' : '');
+    $('#same').open = false; $('#przebieg').open = ['wyslane', 'uzupelnienie'].includes(S.obieg.status);
     pokazEkran('sprawa'); ustawWidok('skan');
     if (pliki.skan?.[0]) pokazSkan(pliki.skan[0].bajty);
-    idzDo(1); stanCzytania();
+    odswiez(); $('#formularz').scrollTop = 0;
     if (zadanie) pokazOdczyt();
   };
   const otworzSprawe = async nr => {
@@ -250,8 +253,9 @@
         if (k) { u.opis = k.opis; u.moc = zPrzecinkiem(k.moc); if (u.rodzaj === 'magazyn') wstawMagazyn(u, k); if (u.rodzaj === 'falownik') uzupelnijFalownik(k); }
         rysujUrzadzenia(); wpiszPola(); zmiana();
         $$('#urzadzenia .urzadzenie')[n].querySelector(k ? '[data-p$=".ile"]' : '[data-p$=".opis"]').focus();
+        if (k && pliki[u.rodzaj]) zajety(null, naucz); // karta wrzucona, zanim było wiadomo, czyja jest
       });
-      const usun = Object.assign(guzik('Usuń', () => { S.urzadzenia.splice(n, 1); rysujUrzadzenia(); zmiana(); }, 'usun'), { ariaLabel: 'Usuń pozycję ' + (n + 1) });
+      const usun = Object.assign(guzik('Usuń', () => { S.urzadzenia.splice(n, 1); for (const p of pytane) if (p.startsWith('urzadzenia.')) pytane.delete(p); rysujUrzadzenia(); zmiana(); }, 'usun'), { ariaLabel: 'Usuń pozycję ' + (n + 1) });
       return el('div', { className: 'urzadzenie' }, pole('Urządzenie', rodzaj), pole('Stan', status), pole('Model z biblioteki', model), usun,
         el('div', { className: 'dol' }, pole('Nazwa w formularzu', tekst('opis')), pole('Moc 1 szt. [kW]', tekst('moc', 'decimal')), pole('Sztuk', tekst('ile', 'numeric')), el('p', { className: 'karta-info' })));
     }));
@@ -282,10 +286,10 @@
       p.classList.toggle('jest', !!jest); p.hidden = !p.textContent;
     });
 
-    // Komunikaty przy polach: po dotknięciu pola albo po opuszczeniu kroku
-    const naPole = new Map();
+    // Komunikaty przy polach. Samo „Uzupełnij” przy pustym polu pojawia się dopiero po dotknięciu pola albo próbie wydruku.
+    const naPole = new Map(), pusta = v => v === '' || v === undefined || (Array.isArray(v) && !v.length && v !== S.urzadzenia);
     for (const u of uwagi) if (!naPole.has(u.pole)) naPole.set(u.pole, u);
-    const pokaz = u => u && (dotkniete.has(u.pole) || odwiedzone.has(u.krok) || u.krok === 5 || u.pole === 'lacznie' || u.pole === 'potw.ptpiree');
+    const pokaz = u => u && (wszystkieBledy || dotkniete.has(u.pole) || u.krok === 5 || u.pole === 'lacznie' || !pusta(czytaj(u.pole)) || (u.poziom === 'uwaga' && !wszystko && !/^potw\.(dane|osd|podpis)$/.test(u.pole)));
     const wstaw = (kom, u) => { const jest = pokaz(u); kom.textContent = jest ? u.tekst : ''; kom.classList.toggle('blad', !!jest && u.poziom === 'blad'); return jest; };
     $$('[data-p]').forEach(e => {
       const u = naPole.get(e.dataset.p), kom = u || e.closest('.pole')?.querySelector('.kom') ? komunikatPola(e) : null;
@@ -295,30 +299,78 @@
       e.setAttribute('aria-invalid', zle);
     });
     $$('[data-kom]').forEach(e => wstaw(e, naPole.get(e.dataset.kom)));
+    rysujPytania(uwagi); rysujEtapy(uwagi, o);
+  };
 
-    $$('.kroki button').forEach(b => {
-      const n = +b.dataset.krok, ile = uwagi.filter(u => u.krok === n && u.poziom === 'blad').length, zn = $('b', b);
-      if (n === krok) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
-      if (zn) { zn.hidden = !ile || !odwiedzone.has(n); zn.textContent = ile; zn.title = 'Błędy: ' + ile; }
+  /* Etap 2: tylko pola, których brakuje albo które trzeba sprawdzić */
+  const czekaNaSkan = () => !recznie && !wszystko && !S.klient.nazwa.trim() && !S.siec.ppe.trim() && !S.urzadzenia.length;
+  const rysujPytania = uwagi => {
+    const dane = $('#dane'), czeka = czekaNaSkan(), nasze = uwagi.filter(u => u.krok < 4), widac = new Set(), znane = new Set(), jednostki = new Map();
+    if (!wszystko && !czeka) nasze.forEach(u => pytane.add(u.pole));
+    for (const e of $$('[data-p], [data-kom], [data-dla]', dane)) {
+      const j = e.closest('[data-razem], .urzadzenie') || e.closest('.pole, .zaznacz') || e, p = e.dataset.p || e.dataset.kom || e.dataset.dla;
+      znane.add(p); jednostki.set(j, jednostki.get(j) || wszystko || pytane.has(p));
+    }
+    for (const [j, jest] of jednostki) { j.classList.toggle('schowane', !jest); if (jest) widac.add(j); }
+    $$('fieldset', dane).forEach(s => s.classList.toggle('schowane', ![...widac].some(j => s.contains(j))));
+    dane.classList.toggle('tylko-braki', !wszystko);
+    dane.hidden = czeka; $('#czekam').hidden = !czeka; $('#pokaz-wszystko').hidden = czeka; $('#podsumowanie').hidden = czeka || wszystko;
+    $('#pokaz-wszystko').textContent = wszystko ? 'Pokaż tylko to, czego brakuje' : 'Pokaż wszystkie dane'; $('#pokaz-wszystko').setAttribute('aria-expanded', wszystko);
+    $('#inne-uwagi').replaceChildren(...(czeka ? [] : nasze.filter(u => !znane.has(u.pole)).map(u => el('li', { className: 'kom' + (u.poziom === 'blad' ? ' blad' : ''), textContent: u.tekst })))); // żeby nic nie przepadło, gdy uwaga nie ma swojego pola
+    $('#czekam-opis').textContent = { czeka: 'Skan czeka w kolejce do odczytu. Dane pojawią się same.', czyta: 'Odczytuję skan. Potrwa to około minuty, a potem sprawdzisz dane.', gotowy: 'Skan jest odczytany. Kliknij „Sprawdź odczyt” wyżej.' }[zadanie?.stan]
+      || (pliki.skan ? 'Skan jest dodany. Kliknij „Odczytaj dane ze skanu” wyżej.' : 'Dodaj skan „Dane do zgłoszenia”, a aplikacja sama wpisze z niego dane klienta i urządzenia.');
+  };
+  const rysujPodsumowanie = o => {
+    const k = S.klient, zl = (...l) => l.map(x => String(x || '').trim()).filter(Boolean).join(', '), zMoca = u => (O.liczba(u.moc) > 0 ? ' (' + O.kw(O.liczba(u.moc)) + ' kW)' : '');
+    const urz = S.urzadzenia.filter(u => u.opis.trim() || u.moc).map(u => el('div', { textContent: (u.ile || '?') + ' × ' + (u.opis.trim() || NAZWY[u.rodzaj]) + zMoca(u) + ', ' + STANY[u.status] }));
+    const w = [['Klient', zl(k.nazwa, k.email, k.tel)], ['Adres', O.adresKlienta(k)], ['Przyłącze', zl(S.siec.ppe && 'PPE ' + S.siec.ppe, S.siec.licznik && 'licznik ' + S.siec.licznik, S.siec.moc && S.siec.moc + ' kW', S.siec.zabezp)],
+      ['Urządzenia', urz.length ? urz : ''], ['Łączna moc', o.lacznie > 0 ? O.kw(o.lacznie) + ' kW' : ''], ['Integrator', o.integrator ? (S.integrator.producent + ' ' + S.integrator.typ).trim() : ''],
+      ['Dotyczy', O.DOTYCZY.filter(([n]) => S.zgl.dotyczy.includes(n)).map(([, t]) => t).join('; ')], ['Rozpoczęcie', O.dataPL(S.zgl.termin)], ['Zgłasza', S.kontakt.nazwa], ['Instalator', zl(S.instalator.nazwa, S.instalator.firma)]];
+    $('#wpisane').replaceChildren(...w.filter(([, v]) => v && v.length).map(([n, v]) => el('div', {}, el('dt', { textContent: n }), el('dd', {}, v))));
+    const opcja = p => $('#dane [data-p="' + p + '"]').selectedOptions[0]?.textContent || '';
+    $('#przyjeto').textContent = 'Tego nie ma na skanie, więc sprawdź: ' + [opcja('zgl.tryb'), 'instalacja ' + opcja('siec.fazy') + (S.lok.taki ? ' pod adresem klienta' : ' pod innym adresem'), 'taryfa ' + opcja('siec.taryfa'), S.zgl.prosument === 'tak' ? 'klient jest prosumentem' : 'klient nie jest prosumentem', 'energia na potrzeby: ' + opcja('zgl.cel')].join(', ') + '.';
+  };
+
+  /* Odcisk treści formularza: pozwala zauważyć, że dane zmieniono po wydruku */
+  const odcisk = () => [...JSON.stringify(O.mapa(S))].reduce((a, c) => (Math.imul(a, 31) + c.codePointAt(0)) >>> 0, 7).toString(36);
+  const rysujEtapy = (uwagi, o) => {
+    const bl = uwagi.filter(u => u.poziom === 'blad').length, uw = uwagi.filter(u => u.poziom === 'uwaga' && u.krok < 4).length, f = wFolderze(), czeka = czekaNaSkan();
+    const kol = O.STATUSY.map(x => x[0]), po = s => kol.indexOf(S.obieg.status) >= kol.indexOf(s), stary = po('podpis') && !!S.obieg.wydruk && S.obieg.wydruk !== odcisk();
+    const w = rysujPliki(), brak = w.filter(q => !q.jest && !q.opcjonalny), brakPeln = brak.some(q => q.id === 'pelnKlient'), st = zadanie?.stan;
+    if (!wszystko && !czeka) rysujPodsumowanie(o);
+    const etapy = [
+      [!!(pliki.skan || !czeka) && !brakPeln, czeka && !pliki.skan ? 'dodaj skan' : brakPeln ? 'brakuje pełnomocnictwa' : 'gotowe'],
+      [!czeka && !bl, czeka ? ({ czeka: 'czeka na odczyt', czyta: 'odczytuję skan…', gotowy: 'sprawdź odczyt' }[st] || '') : bl ? 'do uzupełnienia: ' + bl : uw ? 'do sprawdzenia: ' + uw : 'gotowe', uw && !bl],
+      [po('podpis') && !stary, stary ? 'wydrukuj ponownie' : po('podpis') ? 'wydrukowano' : ''],
+      [po('wyslane'), po('wyslane') ? 'wysłane' : brak.length ? 'brakuje plików: ' + brak.length : 'komplet plików'],
+    ];
+    const teraz = etapy.findIndex(([ok]) => !ok);
+    etapy.forEach(([ok, tekst, uwaga], n) => {
+      const e = $('#etap-' + (n + 1)), s = $('.etap-stan', e);
+      e.classList.toggle('zrobione', ok); e.classList.toggle('teraz', n === teraz);
+      if (n === teraz) e.setAttribute('aria-current', 'step'); else e.removeAttribute('aria-current');
+      s.textContent = tekst; s.className = 'etap-stan znacznik ' + (uwaga || (n === teraz && !ok) ? 'blisko' : ok ? 'ok' : ''); s.hidden = !tekst;
     });
-    if (krok === 4) rysujKontrole(uwagi);
+    $('#status-sprawy').textContent = NAZWA_STATUSU[S.obieg.status]; $('#status-sprawy').className = 'znacznik st-' + S.obieg.status;
+
+    const ileC = O.magazyny(S).length, strony = ['6', '8', ...(ileC ? ['11'] : []), ...(ileC > 1 ? [ileC > 2 ? 'dodatkowe na końcu' : 'dodatkową na końcu'] : [])], ost = strony.pop();
+    $('#podpisy').textContent = 'Osoba zgłaszająca (' + (S.kontakt.nazwa.trim() || 'nie wpisano') + ') podpisuje strony ' + strony.join(', ') + ' i ' + ost + '. Instalator (' + (S.instalator.nazwa.trim() || 'nie wpisano') + ') podpisuje stronę 10.';
+    $('#po-wydruku').textContent = stary ? 'Dane zmieniły się po wydruku. Wydrukuj formularz jeszcze raz.' : '';
+    const d = $('#drukuj');
+    d.textContent = bl && !czeka ? 'Drukuj szkic (do uzupełnienia: ' + bl + ')' : 'Drukuj formularz'; d.classList.toggle('szkic', !!bl && !czeka);
+    d.disabled = $('#pobierz-pdf').disabled = czeka; $('#pobierz-pdf').textContent = f ? 'Tylko zapisz PDF' : 'Tylko pobierz PDF';
+    const g = $('#pobierz-zip');
+    g.disabled = !w.some(q => q.wlasne.length || q.bibl?.pliki.length);
+    g.textContent = (f ? 'Przygotuj pliki do wysłania' : 'Pobierz komplet (ZIP)') + (brak.length ? ' (brakuje: ' + brak.length + ')' : ''); g.classList.toggle('szkic', !!brak.length);
+    $('#wyslane').hidden = po('wyslane') || !po('podpis');
+    $('#opis-plikow').textContent = f ? 'Aplikacja niczego nie wysyła. Pliki trafią do podfolderu „Do wyslania” w folderze sprawy.' : 'Aplikacja niczego nie wysyła. Pliki z paczki dołącz ręcznie.';
+    stanCzytania();
   };
   const zmiana = () => { pdfAktualny = false; planujZapis(); odswiez(); oznaczPodglad(); };
 
-  const idzDo = (n, pole) => {
-    if (n !== krok) odwiedzone.add(krok);
-    if (n === 4) [1, 2, 3].forEach(x => odwiedzone.add(x));
-    krok = n;
-    $$('[data-panel]').forEach(p => (p.hidden = +p.dataset.panel !== n));
-    $('#wstecz').style.visibility = n === 1 ? 'hidden' : ''; $('#dalej').hidden = n === 5;
-    odswiez();
-    $('#formularz').scrollTop = 0;
-    const cel = pole && ($$('[data-p]').find(e => e.dataset.p === pole) || $$('[data-kom]').find(e => e.dataset.kom === pole));
-    if (cel) { cel.scrollIntoView({ block: 'center' }); cel.focus?.(); }
-    if (n === 4) zajety(null, naucz);
-  };
+  const doEtapu = n => $('#etap-' + n).scrollIntoView({ block: 'start' });
 
-  /* Krok 4: kontrola i pliki */
+  /* Pliki sprawy: etap 1 i 4 */
   const wymagane = () => {
     const zb = O.zBiblioteki(S, aktBib());
     return O.zalaczniki(S).filter(z => !(S.jedenSkan && z.grupa === 'skan' && z.id !== 'zgloszenie')).map(z => {
@@ -326,29 +378,26 @@
       return { ...z, wlasne, bibl: wlasne.length ? null : b, jest: !!wlasne.length || !!(b?.pliki.length && !b.brak.length) };
     });
   };
-  const rysujKontrole = uwagi => {
-    const bl = uwagi.filter(u => u.poziom === 'blad'), uw = uwagi.filter(u => u.poziom === 'uwaga');
-    const lista = (tytul, klasa, l) => (l.length ? [el('h3', { textContent: tytul + ' (' + l.length + ')' }), el('ul', { className: klasa }, l.map(u => el('li', {}, guzik(u.tekst, () => idzDo(u.krok, u.pole)))))] : []);
-    $('#lista-kontroli').replaceChildren(...(bl.length ? lista('Do poprawy', 'blad', bl) : [el('p', { className: 'gotowe', textContent: uw.length ? 'Brak błędów. Przejrzyj uwagi.' : 'Brak błędów i uwag.' })]), ...lista('Uwagi', 'uwaga', uw));
-    const f = wFolderze(), p = $('#pobierz-pdf');
-    p.textContent = (bl.length ? 'Szkic: ' : '') + (f ? 'Zapisz PDF w folderze sprawy' : 'Pobierz PDF do podpisu') + (bl.length ? ' (błędy: ' + bl.length + ')' : ''); p.classList.toggle('szkic', !!bl.length);
-    $('#jeden-skan-opis').textContent = S.jedenSkan ? 'Zgłoszenie, pełnomocnictwa i uprawnienia są w jednym skanie' : 'Jeden skan zawiera wszystkie podpisane dokumenty';
-    const w = wymagane();
-    $('#zalaczniki').replaceChildren(...w.map(z => {
-      const nazwa = S.jedenSkan && z.id === 'zgloszenie' ? 'Skan: podpisane zgłoszenie, oba pełnomocnictwa, uprawnienia SEP' : z.nazwa;
-      const moje = z.wlasne.length > 0 || nauczone.has(z.id); // dodane w tej sprawie, więc można dołożyć kolejny albo usunąć
-      const opis = z.wlasne.length ? z.wlasne.map(x => x.nazwa).join(', ') : z.bibl?.pliki.length ? 'Dołącza się samo z Biblioteki: ' + z.bibl.pliki.map(x => x.nazwa).join(', ') : '';
-      const brak = z.wlasne.length ? '' : z.bibl?.pliki.length ? (z.bibl.brak.length ? 'Brak karty: ' + z.bibl.brak.join(', ') : '') : (z.opcjonalny ? '' : 'Brak pliku. ') + (z.uwaga || '');
-      return el('li', {}, el('strong', { textContent: nazwa }), el('div', { className: 'przyciski' },
-        guzik(moje ? 'Dodaj kolejny' : z.jest ? 'Użyj innego' : 'Wybierz plik', async e => { const b = e.currentTarget; const l = await wybierzPliki(); zajety(b, () => dodajPliki(z.id, l)); }),
-        moje && guzik('Usuń', e => zajety(e.currentTarget, () => (z.wlasne.length ? usunPliki(z.id) : oducz(z.id))))),
-      el('span', { className: 'stan' }, opis && el('span', { className: z.jest ? 'jest' : '', textContent: opis }), opis && brak ? '. ' : '', brak));
-    }), ...Object.keys(pliki).filter(m => m !== 'skan' && pliki[m].length && !w.some(z => z.id === m)).map(m => el('li', {}, el('strong', { textContent: O.NAZWY_PLIKOW[m] || m }),
+  const wierszPliku = z => {
+    const nazwa = S.jedenSkan && z.id === 'zgloszenie' ? 'Skan: podpisane zgłoszenie, oba pełnomocnictwa, uprawnienia SEP' : z.nazwa;
+    const moje = z.wlasne.length > 0 || nauczone.has(z.id); // dodane w tej sprawie, więc można dołożyć kolejny albo usunąć
+    const opis = z.wlasne.length ? z.wlasne.map(x => x.nazwa).join(', ') : z.bibl?.pliki.length ? 'Dołącza się samo z Biblioteki: ' + z.bibl.pliki.map(x => x.nazwa).join(', ') : '';
+    const brak = z.wlasne.length ? '' : z.bibl?.pliki.length ? (z.bibl.brak.length ? 'Brak karty: ' + z.bibl.brak.join(', ') : '') : (z.opcjonalny ? '' : 'Brak pliku. ') + (z.uwaga || '');
+    return el('li', {}, el('strong', { textContent: nazwa }), el('div', { className: 'przyciski' },
+      guzik(moje ? 'Dodaj kolejny' : z.jest ? 'Użyj innego' : 'Wybierz plik', async e => { const b = e.currentTarget; const l = await wybierzPliki(); zajety(b, () => dodajPliki(z.id, l)); }),
+      moje && guzik('Usuń', e => zajety(e.currentTarget, () => (z.wlasne.length ? usunPliki(z.id) : oducz(z.id))))),
+    el('span', { className: 'stan' }, opis && el('span', { className: z.jest ? 'jest' : '', textContent: opis }), opis && brak ? '. ' : '', brak));
+  };
+  const rysujPliki = () => {
+    const w = wymagane(), samo = z => z.jest && !z.wlasne.length && !nauczone.has(z.id), peln = w.filter(z => z.id === 'pelnKlient'), reszta = w.filter(z => z.id !== 'pelnKlient'), same = reszta.filter(samo);
+    const skan = pliki.skan?.map(x => x.nazwa).join(', ');
+    $('#pliki-klienta').replaceChildren(el('li', {}, el('strong', { textContent: 'Skan „Dane do zgłoszenia”' }), el('span', { className: 'stan' }, skan ? el('span', { className: 'jest', textContent: skan }) : czekaNaSkan() ? 'Brak pliku.' : 'Nie dodano.')), ...peln.map(wierszPliku));
+    $('#zalaczniki').replaceChildren(...reszta.filter(z => !samo(z)).map(wierszPliku), ...Object.keys(pliki).filter(m => m !== 'skan' && pliki[m].length && !w.some(z => z.id === m)).map(m => el('li', {}, el('strong', { textContent: O.NAZWY_PLIKOW[m] || m }),
       el('div', { className: 'przyciski' }, guzik('Usuń', e => zajety(e.currentTarget, () => usunPliki(m)))), el('span', { className: 'stan', textContent: pliki[m].map(x => x.nazwa).join(', ') + '. Ta sprawa tego nie wymaga, więc plik nie trafi do wysyłki.' }))));
-    const br = w.filter(z => !z.jest && !z.opcjonalny).length, g = $('#pobierz-zip');
-    g.disabled = !w.some(z => z.wlasne.length || z.bibl?.pliki.length);
-    g.textContent = (f ? 'Przygotuj pliki do wysłania' : 'Pobierz komplet (ZIP)') + (br ? ' (brakuje: ' + br + ')' : ''); g.classList.toggle('szkic', !!br);
-    $('#opis-plikow').textContent = f ? 'Aplikacja niczego nie wysyła. Pliki trafią do podfolderu „Do wyslania”, skąd dołączysz je na stronie Energi.' : 'Aplikacja niczego nie wysyła. Pliki z paczki dołącz ręcznie na stronie Energi.';
+    $('#same').hidden = !same.length; $('#same summary').textContent = 'Dołączy się samo z Biblioteki: ' + same.length;
+    $('#zalaczniki-same').replaceChildren(...same.map(wierszPliku));
+    $('#jeden-skan-opis').textContent = S.jedenSkan ? 'Zgłoszenie, pełnomocnictwa i uprawnienia są w jednym skanie' : 'Jeden skan zawiera wszystkie podpisane dokumenty';
+    return w;
   };
   const upewnijFolder = async () => { if (!wFolderze()) return false; brudne = true; await zapisz(true); if (!id) throw new Error('Nie udało się utworzyć folderu sprawy.'); return true; };
   const dodajPliki = async (miejsce, lista) => {
@@ -356,7 +405,7 @@
     (pliki[miejsce] ||= []).push(...lista);
     zmiana();
     await zapisz(false);
-    if (krok === 4) await naucz();
+    await naucz();
   };
   const usunPliki = async (miejsce, l = pliki[miejsce] || []) => {
     pliki[miejsce] = (pliki[miejsce] || []).filter(p => !l.includes(p));
@@ -407,7 +456,9 @@
     }
     if (!co.length) return;
     rysujUrzadzenia(); wpiszPola(); odswiez();
-    powiedz('Zapamiętano w Bibliotece: ' + co.join('; ') + '. W kolejnych sprawach dołączy się samo.', false, 12000);
+    const tekst = 'Zapamiętano w Bibliotece: ' + co.join('; ') + '. W kolejnych sprawach dołączy się samo.';
+    powiedz(tekst, false, 12000);
+    return tekst;
   };
   const oducz = async m => {
     const n = nauczone.get(m);
@@ -434,17 +485,22 @@
     S.obieg.status = status; wpiszPola(); zmiana();
     return ' Status: ' + NAZWA_STATUSU[status].toLowerCase() + '.';
   };
-  $('#pobierz-pdf').onclick = e => zajety(e.currentTarget, async () => {
-    const szkic = O.sprawdz(S, profil()).some(u => u.poziom === 'blad'), r = await zrobPdf(), nazwa = (szkic ? 'SZKIC_' : '') + 'Zgloszenie_Energa_' + skrot() + '.pdf';
-    if (await upewnijFolder()) {
-      await F.zapiszFormularz(id, nazwa, r.bajty).catch(x => { throw new Error('Nie da się zapisać „' + nazwa + '”. Zamknij ten plik, jeśli jest otwarty. (' + x.message + ')'); });
-      pokazW('#ramka-pdf', r.bajty, 'application/pdf', '#' + widokPdf()); pdfAktualny = true; ustawWidok('pdf');
-    } else pobierz(r.bajty, nazwa, 'application/pdf');
+  const wydaj = async druk => {
+    if (O.sprawdz(S, profil()).some(u => u.poziom === 'blad')) { wszystkieBledy = true; odswiez(); }
+    await naucz();
+    const szkic = O.sprawdz(S, profil()).some(u => u.poziom === 'blad'), r = await zrobPdf(), nazwa = (szkic ? 'SZKIC_' : '') + 'Zgloszenie_Energa_' + skrot() + '.pdf', f = await upewnijFolder();
+    if (f) await F.zapiszFormularz(id, nazwa, r.bajty).catch(x => { throw new Error('Nie da się zapisać „' + nazwa + '”. Zamknij ten plik, jeśli jest otwarty. (' + x.message + ')'); });
+    else if (!druk) pobierz(r.bajty, nazwa, 'application/pdf');
+    const drukuj = druk && !r.zaDlugie.length;
+    if (f || druk) { pokazW('#ramka-pdf', drukuj ? await O.pdfDoDruku(r.bajty) : r.bajty, 'application/pdf', '#' + widokPdf()); pdfAktualny = true; ustawWidok('pdf'); }
     if (r.zaDlugie.length) return;
-    const st = szkic ? '' : posun('podpis');
-    if (st) { pdfAktualny = true; oznaczPodglad(); }
-    if (wFolderze()) powiedz('Zapisano „' + nazwa + '” w folderze sprawy ' + id + '.' + st);
-  });
+    let st = '';
+    if (!szkic) { S.obieg.wydruk = odcisk(); st = posun('podpis'); if (!st) { planujZapis(); odswiez(); } pdfAktualny = true; oznaczPodglad(); }
+    if (f) powiedz('Zapisano „' + nazwa + '” w folderze sprawy ' + id + '.' + st); else if (druk) powiedz('Otwieram okno druku.' + st);
+  };
+  $('#drukuj').onclick = e => zajety(e.currentTarget, () => wydaj(true));
+  $('#pobierz-pdf').onclick = e => zajety(e.currentTarget, () => wydaj(false));
+  $('#wyslane').onclick = () => { S.obieg.wyslano ||= O.dzis(); $('#przebieg').open = true; powiedz('Oznaczono jako wysłane.' + posun('wyslane') + ' Aplikacja pilnuje teraz 30 dni.'); };
   $('#pobierz-zip').onclick = e => zajety(e.currentTarget, async () => {
     await naucz();
     const w = wymagane(), braki = w.filter(z => !z.jest && !z.opcjonalny), out = [], nr = () => String(out.length + 1).padStart(2, '0') + '_';
@@ -475,14 +531,13 @@
   const widokPdf = () => 'navpanes=0&zoom=' + Math.max(40, Math.floor((($('#strefa').clientWidth - 30) / 794) * 100));
   const oznaczPodglad = () => { $('#odswiez-pdf').textContent = pdfAktualny ? 'Odśwież' : 'Odśwież (są zmiany)'; };
   const pokazPdf = () => zajety($('#odswiez-pdf'), async () => {
-    const strona = { 2: 2, 3: 3 }[krok] || 1;
     pokazW('#ramka-pdf', (await zrobPdf()).bajty, 'application/pdf', '#page=' + strona + '&' + widokPdf());
     pdfAktualny = true; oznaczPodglad();
   });
   const ustawWidok = w => {
     $$('[data-widok]').forEach(b => b.setAttribute('aria-pressed', b.dataset.widok === w));
     $('#ramka-skan').hidden = w !== 'skan' || !adresy['#ramka-skan']; $('#pusto').hidden = w !== 'skan' || !!adresy['#ramka-skan'];
-    $('#ramka-pdf').hidden = w !== 'pdf'; $('#otworz-skan').hidden = w !== 'skan'; $('#czytaj-skan').hidden = w !== 'skan' || !adresy['#ramka-skan']; $('#odswiez-pdf').hidden = w !== 'pdf';
+    $('#ramka-pdf').hidden = w !== 'pdf'; $('#odswiez-pdf').hidden = w !== 'pdf';
     if (w === 'pdf' && !pdfAktualny) pokazPdf();
   };
   const pokazSkan = bajty => { const t = O.typPliku(bajty); pokazW('#ramka-skan', bajty, TYPY[t], t === 'pdf' ? '#' + widokPdf() : ''); ustawWidok('skan'); };
@@ -553,23 +608,28 @@
     for (let z; (z = kolejnosc.shift());) {
       if (z.porzucony) continue;
       z.stan = 'czyta';
-      if (ekran === 'sprawy') filtruj();
+      if (ekran === 'sprawy') filtruj(); else if (z === zadanie && ekran === 'sprawa') odswiez();
       try { z.wynik = await O.odczytajSkan(z.bajty, t => { z.tekst = t; postepOdczytu(z); }); z.stan = 'gotowy'; } catch (e) { console.warn(e); z.stan = 'blad'; z.tekst = e.message; }
       if (z === zadanie && ekran === 'sprawa') pokazOdczyt(); else if (ekran === 'sprawy') filtruj();
     }
     czyta = false;
   };
-  const stanCzytania = () => { const b = $('#czytaj-skan'), s = zadanie?.stan; b.disabled = s === 'czeka' || s === 'czyta'; b.textContent = b.disabled ? 'Odczytuję skan…' : s === 'gotowy' ? 'Sprawdź odczyt' : 'Odczytaj dane ze skanu'; };
+  const stanCzytania = () => {
+    const b = $('#czytaj-skan'), s = zadanie?.stan;
+    b.hidden = !pliki.skan; b.disabled = s === 'czeka' || s === 'czyta'; b.textContent = b.disabled ? 'Odczytuję skan…' : s === 'gotowy' ? 'Sprawdź odczyt' : 'Odczytaj dane ze skanu';
+    b.classList.toggle('glowny', !b.disabled && (s === 'gotowy' || czekaNaSkan())); $('#otworz-skan').classList.toggle('glowny', !pliki.skan && czekaNaSkan());
+  };
   const pokazOdczyt = async () => {
     const z = zadanie, sprawa = S;
-    stanCzytania();
-    if (z.stan === 'blad') { zapomnij(z); return powiedz(z.tekst, true, 0); }
+    if (z.stan === 'blad') { zapomnij(z); odswiez(); return powiedz(z.tekst, true, 0); }
+    odswiez();
     if (z.stan !== 'gotowy') return postepOdczytu(z);
     ustawPasek();
     const w = await O.oknoOdczytu(z.wynik, S.urzadzenia.length > 0);
     if (!w || S !== sprawa) return; // odrzucony odczyt można jeszcze otworzyć przyciskiem
-    zapomnij(z); stanCzytania();
-    wstawOdczyt(w); idzDo(1); powiedz('Wstawiono dane ze skanu.' + (w.wstawUrzadzenia && w.ile ? ' W kroku „Urządzenia” wybierz model nowych modułów, bo druk go nie podaje.' : ''));
+    zapomnij(z); wstawOdczyt(w); doEtapu(2);
+    const nowe = await zajety(null, naucz);
+    if (S === sprawa) powiedz('Wstawiono dane ze skanu. Uzupełnij jeszcze to, o co pyta aplikacja.' + (nowe ? ' ' + nowe : ''), false, 12000);
   };
   const wstawOdczyt = w => {
     for (const [p, v] of [['klient.nazwa', w.nazwa], ['klient.id', w.pesel], ['klient.email', w.email], ['klient.tel', w.tel], ['siec.ppe', w.ppe], ['siec.licznik', w.licznik], ['siec.moc', w.moc], ['siec.zabezp', w.zabezp]]) if (v.trim()) { ustaw(p, v.trim()); dotkniete.add(p); }
@@ -586,8 +646,11 @@
       if (w.staryFalownik.trim()) l.push({ ...nowyWiersz('falownik', 'istniejacy'), opis: nazwa('Falownik ', w.staryFalownik), moc: moc(stare.falownik) });
       S.urzadzenia = l;
       for (const u of l) if (u.rodzaj === 'magazyn') wstawMagazyn(u, O.katalog.magazyn.find(x => x.id === u.model));
-      rysujUrzadzenia();
+      const integ = O.katalog.integrator;
+      if (O.oblicz(S).integrator && integ.length === 1 && !S.integrator.producent && !S.integrator.typ) Object.assign(S.integrator, { producent: integ[0].producent, typ: integ[0].typ }); // jedyny w Bibliotece, widać go w podsumowaniu
+      rysujUrzadzenia(); rysujWybory();
     }
+    pytane = new Set(); wszystko = false;
     wpiszPola(); zmiana();
   };
   $('#czytaj-skan').onclick = () => { zadanie ||= zlecOdczyt(pliki.skan[0].bajty, id); pokazOdczyt(); };
@@ -644,8 +707,14 @@
     if (p.startsWith('obieg.')) wpiszPola();
     if (p === 'lok.taki' && !S.lok.taki && !Object.entries(S.lok).some(([k, v]) => k !== 'taki' && v)) { for (const k of ['miejscowosc', 'kod', 'ulica', 'nr']) S.lok[k] = S.klient[k]; wpiszPola(); } // zwykle różni się tylko część adresu
     if (ADRES.test(p)) podpowiedzAdres(p, true);
+    if (p === 'podpis.forma' && S.podpis.forma) zajety(null, zapamietajForme);
     zmiana();
   });
+  /* „Zapoznałam/zapoznałem się” zależy od osoby, więc wystarczy wybrać raz */
+  const zapamietajForme = async () => {
+    const { nazwa } = S.kontakt, { forma } = S.podpis, szukaj = b => b.zglaszajacy.find(x => x.nazwa.trim().toLowerCase() === nazwa.trim().toLowerCase() && !x.forma);
+    if (wFolderze() && szukaj(bib)) bib = await F.zmienBiblioteke(O.pustaBiblioteka(profilFirmy), b => { const x = szukaj(b); if (x) x.forma = forma; });
+  };
   /* Kod podpowiada miejscowości, a miejscowość kody. Samo wpisuje się tylko to, co jest jednoznaczne. */
   const ADRES = /^(klient|lok|instalator)\.(kod|poczta|miejscowosc)$/;
   let spis = null;
@@ -660,7 +729,7 @@
       const m = $(`[data-p="${g}.miejscowosc"]`); m.placeholder = l.length > 1 ? 'wybierz z listy (' + l.length + ')' : '';
     } else { const l = spis.miejscowosci(a.kod); opcje('#podp-miejsca', l.length ? l : spis.szukaj(a[k])); }
   };
-  f.addEventListener('focusin', e => { const p = e.target.dataset?.p; if (p && ADRES.test(p)) podpowiedzAdres(p, false); });
+  f.addEventListener('focusin', e => { const p = e.target.dataset?.p; strona = +e.target.closest('[data-panel]')?.dataset.panel || strona; if (p && ADRES.test(p)) podpowiedzAdres(p, false); });
   f.addEventListener('focusout', e => {
     const p = e.target.dataset?.p;
     if (!p) return;
@@ -684,9 +753,8 @@
     const w = $$('#urzadzenia .urzadzenie'), c = w[w.length - (r === 'istniejaca' ? 2 : 1)];
     (r === 'istniejaca' ? $('[data-p$=".opis"]', c) : $$('select', c)[2]).focus();
   }));
-  $$('.kroki button').forEach(b => (b.onclick = () => idzDo(+b.dataset.krok)));
-  $('#dalej').onclick = () => idzDo(krok + 1);
-  $('#wstecz').onclick = () => idzDo(krok - 1);
+  $('#pokaz-wszystko').onclick = () => { wszystko = !wszystko; wszystkieBledy ||= !recznie; pytane = new Set(); odswiez(); doEtapu(2); };
+  $('#recznie').onclick = () => { recznie = wszystko = true; odswiez(); $('[data-p="klient.nazwa"]').focus(); };
   addEventListener('beforeunload', e => { if ((ekran === 'sprawa' && brudne && !przyklad) || [...odczyty.values()].some(z => z.stan !== 'blad')) e.preventDefault(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && ekran === 'sprawa' && brudne) zapisz(false); });
 

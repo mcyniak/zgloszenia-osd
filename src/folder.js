@@ -79,8 +79,11 @@
       if (gotowy) try { await podlacz(h); } catch (e) { if (e.brakFolderu) return null; throw e; }
       return { nazwa: h.name, gotowy, uchwyt: h };
     },
+    /* file://serwer/… zamiast file:///Z:/…: Chrome odrzuca stamtąd prośbę o zgodę na zapis */
+    zSieci: g.location?.protocol === 'file:' && !!g.location.host,
     async polacz(h) {
-      if ((await h.requestPermission({ mode: 'readwrite' })) !== 'granted') return false;
+      const zgoda = await h.requestPermission({ mode: 'readwrite' }).catch(e => { throw e.name === 'SecurityError' && O.folder.zSieci ? new Error('Chrome nie pozwala zapisywać, gdy program jest otwarty z adresu sieciowego. Otwórz go z dysku z literą, np. Z:.') : e; });
+      if (zgoda !== 'granted') return false;
       await podlacz(h);
       return true;
     },

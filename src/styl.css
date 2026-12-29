@@ -68,8 +68,6 @@ a { color: var(--akcent); }
 #ekran-sprawa { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .sprawa-gora { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 20px 8px 6px; background: var(--karta); border-bottom: 1px solid var(--linia); }
 .sprawa-gora h2 { margin: 0 auto 0 0; font-size: 17px; overflow-wrap: anywhere; }
-.sprawa-gora label { color: var(--cichy); font-size: 14px; }
-.sprawa-gora select { min-height: 34px; padding: 4px 8px; border: 1px solid var(--linia-pola); border-radius: 6px; background: #fff; color: var(--tusz); }
 #stan-zapisu { color: var(--cichy); font-size: 14px; }
 .pasek { margin: 0; padding: 8px 20px; background: var(--uwaga-tlo); color: var(--uwaga); border-bottom: 1px solid var(--linia); }
 .pasek.zly { background: var(--blad-tlo); color: var(--blad); }
@@ -90,15 +88,41 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(340p
 .pusto strong { color: var(--tusz); }
 
 .praca { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.kroki { display: flex; flex-wrap: wrap; padding: 0 12px; background: var(--karta); border-bottom: 1px solid var(--linia); }
-.kroki button { min-height: 46px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--cichy); }
-.kroki button[aria-current=step] { border-color: var(--akcent); color: var(--tusz); font-weight: 600; }
-.kroki b { display: inline-block; min-width: 20px; margin-left: 4px; padding: 0 6px; border-radius: 10px; background: var(--blad-tlo); color: var(--blad); font-size: 13px; text-align: center; }
+form#formularz { counter-reset: etap; }
+.etap { margin: 0 0 14px; padding: 16px 18px 18px; border: 1px solid var(--linia); border-radius: 8px; background: var(--karta); scroll-margin-top: 16px; }
+.etap.teraz { border-color: var(--tusz); }
+.etap > header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 10px; }
+.etap > header::before { counter-increment: etap; content: counter(etap); flex: none; display: grid; place-content: center; width: 28px; height: 28px; border-radius: 50%; background: #e8ebee; color: var(--cichy); font-weight: 600; }
+.etap.teraz > header::before { background: var(--tusz); color: #fff; }
+.etap.zrobione > header::before { content: "✓"; background: var(--ok-tlo); color: var(--ok); }
+.etap h2 { margin: 0 auto 0 0; font-size: 18px; }
+.etap h3 { margin: 0 0 8px; font-size: 15px; }
+.etap .przyciski, #pokaz-wszystko, #recznie { margin: 10px 0 0; }
+.etap li .przyciski { margin: 0; }
+.etap .przyciski + .opis { margin: 12px 0 4px; }
+.etap > .opis:last-child { margin-bottom: 0; }
+.etap .znacznik { white-space: normal; }
+.etap fieldset, .etap .bilans { margin: 0; padding: 16px 0; border: 0; border-top: 1px solid var(--linia); border-radius: 0; }
+.etap .zalaczniki { margin: 0 0 6px; }
+.etap summary { padding: 6px 0; cursor: pointer; }
+details.etap > summary { padding: 0; font-weight: 600; }
+details.etap[open] > summary { margin-bottom: 10px; }
+#same { margin-bottom: 10px; }
+#same summary { color: var(--ok); }
+#dane + #inne-uwagi:empty { display: none; }
+#inne-uwagi { margin: 0 0 12px; padding: 0; list-style: none; }
+.schowane, .tylko-braki :is(.opis:not(.zawsze), .etykieta, .wynik) { display: none !important; }
+.tylko-braki .karta-info { display: none; }
+#podsumowanie { padding: 16px 0 4px; border-top: 1px solid var(--linia); }
+#wpisane { margin: 0 0 10px; }
+#wpisane > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; padding: 3px 0; }
+#wpisane dt { color: var(--cichy); }
+#wpisane dd { margin: 0; overflow-wrap: anywhere; }
 form#formularz { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px 24px; }
 
 fieldset, .blok, .bilans { margin: 0 0 14px; padding: 14px 16px 16px; border: 1px solid var(--linia); border-radius: 8px; background: var(--karta); min-width: 0; }
 legend { float: left; width: 100%; padding: 0; margin-bottom: 10px; font-size: 16px; font-weight: 600; }
-legend + * { clear: both; }
+legend ~ * { clear: both; }
 .blok h2 { margin: 0 0 8px; font-size: 16px; }
 .siatka { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; align-items: start; }
 .siatka + .siatka, .pole + .siatka, .siatka + .pole, .siatka + button, button + .opis { margin-top: 12px; }
@@ -132,19 +156,11 @@ legend + * { clear: both; }
 .bilans p { margin: 0 0 8px; max-width: 75ch; }
 .bilans .pole { max-width: 280px; }
 
-#lista-kontroli ul { margin: 0 0 8px; padding: 0; list-style: none; }
-#lista-kontroli li button { display: block; width: 100%; margin-bottom: 4px; padding: 7px 10px; border: 1px solid transparent; text-align: left; white-space: normal; }
-#lista-kontroli .blad button { background: var(--blad-tlo); color: var(--blad); }
-#lista-kontroli .uwaga button { background: var(--uwaga-tlo); color: var(--uwaga); }
-#lista-kontroli li button:hover { border-color: currentColor; }
-#lista-kontroli h3 { margin: 8px 0 6px; font-size: 14px; }
-.gotowe { margin: 0; padding: 10px 12px; border-radius: 6px; background: var(--ok-tlo); color: var(--ok); }
 .zalaczniki { margin: 10px 0 14px; padding: 0; list-style: none; }
 .zalaczniki li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 0; border-top: 1px solid var(--linia); align-items: center; }
-.zalaczniki .stan { color: var(--cichy); font-size: 14px; overflow-wrap: anywhere; }
+.zalaczniki .stan { grid-column: 1; color: var(--cichy); font-size: 14px; overflow-wrap: anywhere; }
 .zalaczniki .jest { color: var(--ok); }
 .zalaczniki .przyciski { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 6px; }
-.dalej { display: flex; justify-content: space-between; }
 dialog { max-width: 420px; padding: 20px; border: 1px solid var(--linia); border-radius: 10px; }
 dialog::backdrop { background: rgb(20 24 30 / .45); }
 dialog.szeroki { width: min(720px, calc(100vw - 32px)); max-width: none; }
@@ -171,6 +187,8 @@ dialog p { margin: 0 0 16px; } dialog menu { display: flex; justify-content: fle
 .odczyt > .pole { max-width: 520px; }
 .odczyt .kom { margin: 4px 0 0; }
 .kom.dobrze { color: var(--ok); }
+.okno-odczytu details { padding: 12px 0; border-top: 1px solid var(--linia); }
+.okno-odczytu summary { cursor: pointer; color: var(--ok); }
 .okno-odczytu menu { position: sticky; bottom: 0; padding: 12px 0; background: #fff; border-top: 1px solid var(--linia); }
 
 @media (max-width: 980px) {

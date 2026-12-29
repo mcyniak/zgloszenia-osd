@@ -14,6 +14,13 @@
     return { bajty: await doc.save({ updateFieldAppearances: false }), zaDlugie };
   };
 
+  /* Kopia, która po otwarciu w podglądzie sama pokazuje okno druku. Strona otwarta z dysku nie może wywołać go inaczej. */
+  O.pdfDoDruku = async bajty => {
+    const { PDFDocument, PDFName } = lib(), doc = await PDFDocument.load(bajty, { updateMetadata: false });
+    doc.catalog.set(PDFName.of('OpenAction'), doc.context.obj({ Type: 'Action', S: 'Named', N: 'Print' }));
+    return doc.save({ updateFieldAppearances: false });
+  };
+
   /* Zostawia samą stronę 11 z treścią wtopioną w stronę, bo pola o tych samych nazwach nie mogą się powtarzać */
   const tylkoZalC = async doc => {
     const { PDFName, PDFDocument } = lib(), form = doc.getForm(), strona = doc.getPage(10);

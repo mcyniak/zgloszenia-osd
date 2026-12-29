@@ -5,15 +5,21 @@ Aplikacja w jednym pliku HTML. Działa w Chrome lub Edge bez internetu, serwera 
 ## Uruchomienie
 
 1. Otwórz `dist/Zgloszenia-OSD.html`. Obok powinien leżeć `profil-firmy.js`, z którego przy pierwszym uruchomieniu powstaje Biblioteka.
-2. Kliknij **Wybierz folder** i wskaż miejsce na sprawy, np. zasób sieciowy. Przeglądarka blokuje foldery systemowe, m.in. AppData.
+2. Kliknij **Wybierz folder** i wskaż miejsce na sprawy, np. zasób sieciowy. Przeglądarka blokuje foldery systemowe, m.in. AppData. Program z dysku sieciowego otwieraj przez literę dysku (`Z:\…`), bo spod adresu `\\serwer\…` Chrome nie pozwala zapisywać.
 3. Upuść na listę spraw pliki klienta, kilka naraz albo cały folder. Aplikacja rozpozna, co jest czym, i poprosi o potwierdzenie. Skany „Dane do zgłoszenia” kilku klientów utworzą kilka spraw, które odczytają się po kolei.
 4. Karty katalogowe, pełnomocnictwo firmowe i uprawnienia SEP dodaje się raz, w sprawie albo w **Bibliotece**. Potem dołączają się same do każdej pasującej sprawy.
 
 Przeglądarka pamięta folder, ale po ponownym otwarciu może poprosić o zgodę jednym kliknięciem.
 
+Pracownicy otwierają aplikację ze strony https://mcyniak.github.io/narzedzia/zgloszenia-osd/. Jest tam sam program, bez `profil-firmy.js`: osoby, karty i sprawy bierze ze wskazanego folderu. Nową wersję wgrywa `dodaj-osd.mjs` w repozytorium `narzedzia`.
+
+## Ekran sprawy
+
+Cała sprawa jest na jednym ekranie: pliki klienta, uzupełnienie danych, druk i podpisy, wysyłka. W danych widać tylko pola, których brakuje albo które trzeba sprawdzić; resztę odsłania „Pokaż wszystkie dane”. „Drukuj formularz” zapisuje PDF i otwiera okno druku. Gdy dane zmienią się po wydruku, aplikacja prosi o ponowny wydruk.
+
 ## Odczyt skanu
 
-Po dodaniu skanu aplikacja sama czyta druk „Dane do zgłoszenia instalacji do OSD” wypełniony odręcznie. Trwa to około minuty i działa bez internetu: modele są w pliku `odczyt.js` obok aplikacji, a skan nie opuszcza komputera. Każdą wartość trzeba porównać z wycinkiem skanu i zatwierdzić. PPE i PESEL sprawdza cyfra kontrolna, nazwy miejscowości lista kodów pocztowych. Nazwisko i e-mail często wymagają poprawki.
+Po dodaniu skanu aplikacja sama czyta druk „Dane do zgłoszenia instalacji do OSD” wypełniony odręcznie. Trwa to około minuty i działa bez internetu: modele są w pliku `odczyt.js` obok aplikacji, a skan nie opuszcza komputera. Wartości trzeba porównać z wycinkami skanu i zatwierdzić. PPE i PESEL z poprawną cyfrą kontrolną są zwinięte jako potwierdzone, a nazwy miejscowości dobiera lista kodów pocztowych. Nazwisko i e-mail często wymagają poprawki.
 
 Bez `odczyt.js` reszta aplikacji działa normalnie, a wrzucone pliki rozpoznaje tylko po nazwie. Przy ręcznym wpisywaniu adresu kod podpowiada miejscowości, a miejscowość kody.
 

@@ -30,12 +30,15 @@
       return el('div', { className: 'odczyt ' + p.stan }, el('strong', { textContent: et }), el('img', { src: obrazy[n], alt: 'Wycinek skanu: ' + et }), kontrolka,
         opis && el('p', { className: 'kom' + (p.stan === 'ok' ? ' dobrze' : ''), textContent: opis }));
     };
+    // Potwierdzone cyfrą kontrolną albo rachunkiem są zwinięte, żeby zostało tylko to, co trzeba porównać
+    const pewne = [...KLIENT, ...NOWE, ...STARE].filter(([n]) => pola[n].stan === 'ok'), doSprawdzenia = l => l.filter(([n]) => pola[n].stan !== 'ok').map(wiersz);
     const urz = el('input', { type: 'checkbox', checked: !saUrzadzenia, name: 'urzadzenia' });
     let wynik = null;
     const f = el('form', { onsubmit: e => { e.preventDefault(); wynik = { ...wart, wstawUrzadzenia: urz.checked }; d.close(); } },
       el('h2', { textContent: 'Sprawdź odczyt' }),
       el('p', { className: 'opis', textContent: 'Porównaj każde pole z wycinkiem skanu nad nim. Najłatwiej o pomyłkę w nazwisku i e-mailu.' }),
-      KLIENT.map(wiersz), el('h3', { textContent: 'Nowa instalacja' }), NOWE.map(wiersz), el('h3', { textContent: 'Istniejąca fotowoltaika' }), STARE.map(wiersz),
+      pewne.length ? el('details', {}, el('summary', { textContent: 'Potwierdzone, nie trzeba porównywać: ' + pewne.map(([n, et]) => et + ' ' + pola[n].v).join(', ') }), pewne.map(wiersz)) : '',
+      doSprawdzenia(KLIENT), el('h3', { textContent: 'Nowa instalacja' }), doSprawdzenia(NOWE), el('h3', { textContent: 'Istniejąca fotowoltaika' }), doSprawdzenia(STARE),
       el('label', { className: 'zaznacz' }, urz, saUrzadzenia ? ' Zastąp urządzenia wpisane już w sprawie' : ' Dodaj urządzenia do sprawy'),
       el('menu', {}, guzik('Odrzuć odczyt', () => d.close()), el('button', { textContent: 'Wstaw do sprawy', className: 'glowny' })));
     const d = el('dialog', { className: 'szeroki okno-odczytu' }, f);

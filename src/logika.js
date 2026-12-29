@@ -105,7 +105,7 @@
     podpis: { miejscowosc: '', data: dzis(), forma: '' },
     instalator: { firma: '', nazwa: '', id: '', ulica: '', nr: '', lokal: '', kod: '', miejscowosc: '', gmina: '', tel: '', email: '', certOze: '', dozor: '', eksploatacja: '', budowlane: '', wazneDo: '', ...(profil.instalator || {}) },
     potw: { dane: false, osd: false, podpis: false, ptpiree: false },
-    obieg: { status: 'przygotowanie', wyslano: '', numer: '', terminUzup: '', notatki: '' },
+    obieg: { status: 'przygotowanie', wydruk: '', wyslano: '', numer: '', terminUzup: '', notatki: '' },
     jedenSkan: true,
   });
 

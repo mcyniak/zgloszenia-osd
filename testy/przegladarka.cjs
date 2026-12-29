@@ -8,19 +8,19 @@ const zaDni = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 
 const pomocnicy = p => {
   const pole = k => p.locator(`#formularz [data-p="${k}"]`);
-  const wpisz = (k, v) => pole(k).fill(v), krok = n => p.click(`[data-krok="${n}"]`), rzad = n => p.locator('.urzadzenie').nth(n);
+  const wpisz = (k, v) => pole(k).fill(v), wszystko = async () => { await p.waitForSelector('#ekran-sprawa:visible'); if (await p.locator('#recznie').isVisible()) await p.click('#recznie'); else if (await p.locator('#pokaz-wszystko[aria-expanded=false]').isVisible()) await p.click('#pokaz-wszystko'); }, rzad = n => p.locator('.urzadzenie').nth(n);
   const pliki = async (klik, ...l) => { const [c] = await Promise.all([p.waitForEvent('filechooser'), klik()]); await c.setFiles(l); };
   return {
-    pole, wpisz, krok, rzad, pliki,
+    pole, wpisz, wszystko, rzad, pliki,
     zrzut: n => p.screenshot({ path: path.join(out, n + '.png') }),
     pobierz: async sel => { const [d] = await Promise.all([p.waitForEvent('download'), p.click(sel)]); const f = path.join(out, d.suggestedFilename()); await d.saveAs(f); return f; },
     klient: async nazwa => {
+      await wszystko();
       await wpisz('klient.nazwa', nazwa); await wpisz('klient.kod', '00-001'); await wpisz('klient.poczta', 'Łąkowo'); await wpisz('klient.miejscowosc', 'Gęśle Małe'); await wpisz('klient.nr', '7A');
       await wpisz('klient.email', 'lucja@example.com'); await wpisz('klient.tel', '500 000 000'); await wpisz('siec.ppe', '590243800000000012'); await wpisz('siec.moc', '16,5');
       for (const x of ['dane', 'osd', 'podpis']) await pole('potw.' + x).check();
     },
     urzadzenia: async () => {
-      await krok(2);
       await p.click('[data-dodaj=modul]'); await rzad(0).locator('select').nth(2).selectOption('SUN480'); await wpisz('urzadzenia.0.ile', '9');
       await p.click('[data-dodaj=falownik]'); await rzad(1).locator('select').nth(2).selectOption('P3-5.0-SH');
       await p.click('[data-dodaj=magazyn]'); await rzad(2).locator('select').nth(2).selectOption('ECS2900-H4');
@@ -33,7 +33,7 @@ const pomocnicy = p => {
       await p.selectOption('#wybor-integratora', 'Kensol Smart EMS');
       assert.equal(await pole('integrator.typ').inputValue(), 'Smart EMS'); assert.equal(await pole('urzadzenia.2.zalC.typFal').inputValue(), 'hybrydowy'); assert.equal(await pole('urzadzenia.2.zalC.lad').inputValue(), '11,52');
     },
-    zgloszenie: async () => { await krok(3); await p.check('#dotyczy input[value="Check Box23"]'); await wpisz('zgl.termin', zaDni(60)); await pole('podpis.forma').selectOption('k'); },
+    zgloszenie: async () => { await p.check('#dotyczy input[value="Check Box23"]'); await wpisz('zgl.termin', zaDni(60)); await pole('podpis.forma').selectOption('k'); },
   };
 };
 const sledz = p => {
@@ -57,29 +57,35 @@ const bezFolderu = async (b, skan) => {
   assert.equal(await p.locator('#adres-wynik').innerText(), '00-001 Łąkowo, Gęśle Małe 7A');
   await h.wpisz('siec.ppe', '590243800000000012');
   await h.urzadzenia();
-  await h.krok(4); assert.match(await p.locator('#pobierz-pdf').innerText(), /^Szkic/);
-  await p.click('#lista-kontroli .blad button >> nth=0'); assert.ok(await p.locator('[data-panel="3"]').isVisible());
-  await h.zgloszenie(); await h.krok(4);
-  assert.equal(await p.locator('#lista-kontroli .blad').count(), 0, await p.locator('#lista-kontroli').innerText());
+  assert.match(await p.locator('#drukuj').innerText(), /^Drukuj szkic/);
+  // Widok braków: tylko pola, o które trzeba zapytać; wypełnione nie znikają spod ręki
+  await p.click('#pokaz-wszystko'); await h.zrzut('A2_braki');
+  assert.ok(await h.pole('klient.nazwa').isHidden()); assert.ok(await h.pole('siec.ppe').isHidden()); assert.ok(await h.pole('zgl.termin').isVisible()); assert.ok(await p.locator('#dotyczy').isVisible());
+  assert.match(await p.locator('#wpisane').innerText(), /Łucja Testowa-Żak[\s\S]*15,70 kW/); assert.match(await p.locator('#przyjeto').innerText(), /trójfazowa pod adresem klienta/);
+  await h.zgloszenie(); assert.ok(await h.pole('zgl.termin').isVisible());
+  assert.match(await p.locator('#drukuj').innerText(), /^Drukuj formularz$/i, await p.locator('#dane').innerText()); assert.ok(await p.locator('#etap-2.zrobione').isVisible());
   const form = (await PDFDocument.load(fs.readFileSync(await h.pobierz('#pobierz-pdf')))).getForm();
   assert.equal(form.getTextField('Imie_Nazwisko_Nazwa').getText(), 'Łucja Testowa-Żak'); assert.equal(form.getTextField('Łączna_moc').getText(), '15.7');
   const ile = await p.locator('#zalaczniki li').count(); assert.equal(ile, 5);
   for (let i = 0; i < ile; i++) { await h.pliki(() => p.locator('#zalaczniki li').nth(i).locator('button').first().click(), skan); await p.waitForFunction(n => document.querySelectorAll('#zalaczniki .jest').length === n, i + 1); }
   assert.match(path.basename(await h.pobierz('#pobierz-zip')), /^Energa_Lucja_Testowa_Zak\.zip$/);
-  await h.krok(1); await h.wpisz('klient.id', '90010112349');
+  await h.wszystko(); await h.wpisz('klient.id', '90010112349');
   const sprawa = await h.pobierz('#zapisz'); assert.ok(!fs.readFileSync(sprawa, 'utf8').includes('90010112349'));
   await h.wpisz('klient.nr', '8'); await p.click('#powrot'); await p.click('dialog button:has-text("Anuluj")'); assert.equal(await h.pole('klient.nr').inputValue(), '8');
   await p.click('#powrot'); await p.click('dialog button:has-text("Porzuć")');
   await p.setInputFiles('#plik-sprawy', { name: 'zly.json', mimeType: 'application/json', buffer: Buffer.from('{"a":1}') }); await p.waitForSelector('.pasek.zly');
   await p.setInputFiles('#plik-sprawy', sprawa); await p.waitForSelector('#ekran-sprawa:visible'); assert.equal(await h.pole('klient.nr').inputValue(), '7A');
-  await h.krok(2); assert.equal(await p.locator('.urzadzenie').count(), 5);
-  await p.click('#powrot'); await p.click('#przyklad'); await h.krok(4); assert.match(await p.locator('#lista-kontroli').innerText(), /Brak błędów i uwag/);
+  assert.equal(await p.locator('.urzadzenie').count(), 5);
+  await p.click('#powrot'); await p.click('#przyklad'); assert.equal(await p.locator('#etap-2 .etap-stan').innerText(), 'gotowe'); assert.equal(await p.locator('#dane .pole:visible').count(), 0);
+  // Druk: podgląd dostaje kopię z poleceniem druku; późniejsza zmiana danych wymaga nowego wydruku
+  await p.click('#drukuj'); await p.waitForFunction(() => /Do podpisu/.test(document.querySelector('#status-sprawy').textContent)); assert.ok(await p.locator('#etap-3.zrobione').isVisible()); assert.ok(await p.locator('#ramka-pdf').isVisible());
+  await h.wszystko(); await h.wpisz('klient.nr', '8'); assert.match(await p.locator('#po-wydruku').innerText(), /zmieniły się po wydruku/); await h.wpisz('klient.nr', '7A'); assert.equal(await p.locator('#po-wydruku').innerText(), '');
   koniec(); await p.close();
 };
 
 /* B. Praca w folderze. Prawdziwego okna wyboru nie da się obsłużyć w teście, więc zastępuje je folder w pamięci przeglądarki o tym samym interfejsie. */
 const wFolderze = async (b, skan, skan2) => {
-  const serwer = http.createServer((q, r) => (q.url === '/app.html' ? r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(fs.readFileSync(html, 'utf8').replace('blob: file:;', "blob: file: 'self';")) : q.url === '/odczyt.js' ? r.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }).end(fs.readFileSync(modele)) : r.writeHead(404).end())).listen(0);
+  const serwer = http.createServer((q, r) => (q.url === '/app.html' ? r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(fs.readFileSync(html, 'utf8')) : q.url === '/odczyt.js' ? r.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }).end(fs.readFileSync(modele)) : r.writeHead(404).end())).listen(0);
   const c = await b.newContext({ viewport: { width: 1440, height: 900 } }), url = 'http://localhost:' + serwer.address().port + '/app.html';
   await c.addInitScript(x => { globalThis.PROFIL_FIRMY = x; globalThis.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Zgloszenia testowe', { create: true }); const q = FileSystemHandle.prototype.queryPermission; FileSystemHandle.prototype.queryPermission = function (o) { return sessionStorage.getItem('pytaj') ? Promise.resolve('prompt') : q.call(this, o); }; }, PROFIL);
   const p = await c.newPage(), koniec = sledz(p), h = pomocnicy(p);
@@ -115,28 +121,31 @@ const wFolderze = async (b, skan, skan2) => {
   await p.click('#nowa'); await h.pliki(() => p.click('#otworz-skan'), skan2); await p.selectOption('.wrzucone select', 'skan'); await p.click('text=Dodaj do sprawy'); await p.waitForSelector('#ramka-skan:visible');
   await h.klient('Łucja Testowa-Żak'); await h.urzadzenia(); await h.zgloszenie();
   await p.waitForFunction(() => /^Zapisano \d/.test(document.querySelector('#stan-zapisu').textContent));
-  await h.krok(4); await h.zrzut('B2_kontrola');
-  assert.equal(await p.locator('#zalaczniki .jest').count(), 6, await p.locator('#zalaczniki').innerText()); // wszystko poza zgłoszeniem i pełnomocnictwem klienta
+  await p.click('#pokaz-wszystko'); await h.zrzut('B2_kontrola');
+  assert.equal(await p.locator('#zalaczniki-same .jest').count(), 6, await p.locator('#zalaczniki').innerText()); // wszystko poza zgłoszeniem i pełnomocnictwem klienta
+  assert.match(await p.locator('#etap-1 .etap-stan').innerText(), /brakuje pełnomocnictwa/);
   await p.click('#pobierz-pdf'); await p.waitForFunction(() => /Status: do podpisu/.test(document.querySelector('#pasek').textContent));
-  for (const n of [0, 1]) { await h.pliki(() => p.locator('#zalaczniki li').nth(n).locator('button').first().click(), skan); await p.waitForFunction(k => document.querySelectorAll('#zalaczniki .jest').length === k, 7 + n); }
+  for (const m of ['#zalaczniki', '#pliki-klienta']) { await h.pliki(() => p.locator(m + ' li').last().locator('button').first().click(), skan); await p.waitForFunction(m => document.querySelector(m + ' li:last-child .jest'), m); }
   await p.click('#pobierz-zip'); await p.waitForFunction(() => /Status: do wysłania/.test(document.querySelector('#pasek').textContent), null, { timeout: 15000 });
   const d1 = await drzewo();
   assert.deepEqual(d1.filter(x => x.includes('Do wyslania')).map(x => x.split('/').pop()), ['01_skan_zgloszenie_pelnomocnictwa_SEP.pdf', '02_falownik_karta_certyfikat.pdf', '03_magazyn_karta.pdf', '04_moduly_karta.pdf', '05_integrator_karta.pdf']);
   assert.ok(d1.some(x => /Lucja_Testowa_Zak_\w+\/Zgloszenie_Energa_/.test(x)), d1.join('\n'));
-  await h.krok(5); await h.pole('obieg.status').selectOption('wyslane'); assert.equal(await h.pole('obieg.wyslano').inputValue(), await p.evaluate(() => OSD.dzis())); await h.wpisz('obieg.numer', 'TEST/1'); await h.zrzut('B3_przebieg');
+  assert.equal((await jsonSprawy()).klient.nazwa, 'Łucja Testowa-Żak');
+  assert.equal(await p.evaluate(async () => JSON.parse(await (await (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Zgloszenia testowe')).getDirectoryHandle('Biblioteka')).getFileHandle('biblioteka.json')).getFile()).text()).zglaszajacy[0].forma), 'k'); // forma oświadczenia zapamiętana dla osoby
+  await p.click('#wyslane'); assert.ok(await p.locator('#etap-4.zrobione').isVisible()); assert.equal(await h.pole('obieg.wyslano').inputValue(), await p.evaluate(() => OSD.dzis())); await h.wpisz('obieg.numer', 'TEST/1'); await h.zrzut('B3_przebieg');
 
   // Lista, ponowne uruchomienie, odczyt
   await p.click('#powrot'); await p.waitForSelector('#tabela-spraw tr'); await h.zrzut('B4_lista');
   assert.match(await p.locator('#tabela-spraw').innerText(), /Łucja[\s\S]*Wysłane[\s\S]*30 dni mija[\s\S]*15,70/);
   await p.fill('#szukaj', 'nie ma'); assert.equal(await p.locator('#tabela-spraw tr').count(), 0); await p.fill('#szukaj', 'test/1'); assert.equal(await p.locator('#tabela-spraw tr').count(), 1);
   await p.reload(); await p.waitForSelector('#tabela-spraw tr'); await p.click('.odnosnik'); await p.waitForSelector('#ekran-sprawa:visible');
-  assert.equal(await h.pole('klient.nazwa').inputValue(), 'Łucja Testowa-Żak'); await p.waitForSelector('#ramka-skan:visible'); await h.krok(4); assert.equal(await p.locator('#zalaczniki .jest').count(), 8);
+  assert.equal(await h.pole('klient.nazwa').inputValue(), 'Łucja Testowa-Żak'); await p.waitForSelector('#ramka-skan:visible'); assert.equal(await p.locator('.zalaczniki .jest').count(), 9); assert.ok(await h.pole('obieg.numer').isVisible());
 
   // Zmiana na innym komputerze: raz zostawiamy swoją wersję, raz wczytujemy tamtą
-  await jsonSprawy('111111111'); await h.krok(1); await h.wpisz('klient.nr', '9');
+  await jsonSprawy('111111111'); await h.wszystko(); await h.wpisz('klient.nr', '9');
   await p.click('dialog button:has-text("Zostaw moją")'); await p.waitForFunction(() => /^Zapisano \d/.test(document.querySelector('#stan-zapisu').textContent));
   let d = await jsonSprawy(); assert.deepEqual([d.klient.nr, d.klient.tel], ['9', '500 000 000']); assert.ok(!('id' in d.klient && d.klient.id));
-  await jsonSprawy('222222222'); await h.wpisz('klient.nr', '10');
+  await jsonSprawy('222222222'); await h.wszystko(); await h.wpisz('klient.nr', '10');
   await p.click('dialog button:has-text("Wczytaj tamtą")'); await p.waitForFunction(() => document.querySelector('[data-p="klient.tel"]').value === '222222222'); assert.equal(await h.pole('klient.nr').inputValue(), '9');
 
   // Sprawa zapisana pierwszą wersją aplikacji (jeden wspólny Załącznik C) otwiera się poprawnie
@@ -145,8 +154,8 @@ const wFolderze = async (b, skan, skan2) => {
 
   // Druga sprawa nie miesza się z pierwszą; przykład nic nie zapisuje; uszkodzony plik nie psuje listy
   await p.click('#nowa'); await p.waitForFunction(() => document.querySelector('[data-p="klient.nazwa"]').value === ''); assert.ok(await p.locator('#pusto').isVisible());
-  await h.wpisz('klient.nazwa', 'Druga Testowa'); await p.click('#powrot'); await p.waitForFunction(() => document.querySelectorAll('#tabela-spraw tr').length === 2);
-  await p.click('#przyklad'); await h.wpisz('klient.nr', '99'); await p.waitForTimeout(1300); await p.click('#powrot'); await p.waitForTimeout(500); assert.equal(await p.locator('#tabela-spraw tr').count(), 2);
+  await h.wszystko(); await h.wpisz('klient.nazwa', 'Druga Testowa'); await p.click('#powrot'); await p.waitForFunction(() => document.querySelectorAll('#tabela-spraw tr').length === 2);
+  await p.click('#przyklad'); await h.wszystko(); await h.wpisz('klient.nr', '99'); await p.waitForTimeout(1300); await p.click('#powrot'); await p.waitForTimeout(500); assert.equal(await p.locator('#tabela-spraw tr').count(), 2);
   await p.evaluate(async () => { const s = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Zgloszenia testowe')).getDirectoryHandle('Sprawy'), u = await (await s.getDirectoryHandle('zepsuta', { create: true })).getFileHandle('sprawa.json', { create: true }), w = await u.createWritable(); await w.write('{"x"'); await w.close(); });
   await p.click('#odswiez-liste'); await p.waitForSelector('text=nie da się odczytać');
 
@@ -161,7 +170,7 @@ const wFolderze = async (b, skan, skan2) => {
   // Wąskie okno
   await p.setViewportSize({ width: 420, height: 900 });
   for (const e of ['sprawy', 'biblioteka', 'pomoc']) { await p.click(`[data-ekran=${e}]`); await p.waitForTimeout(300); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'poziome przewijanie: ' + e); }
-  await p.click('#nowa'); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'poziome przewijanie: sprawa'); await h.zrzut('B5_waskie');
+  await p.click('#nowa'); await h.wszystko(); await p.click('[data-dodaj=magazyn]'); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'poziome przewijanie: sprawa'); await h.zrzut('B5_waskie');
   koniec(); await c.close(); serwer.close();
 };
 

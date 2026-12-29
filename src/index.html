@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob: file:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; frame-src blob:; object-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob: file: 'self'; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; frame-src blob:; object-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <title>Zgłoszenia OSD – Energa</title>
 <style>/*STYL*/</style>
 </head>
@@ -24,6 +24,7 @@
   <section id="wybor-folderu" class="blok powitanie" hidden>
     <h2>Gdzie trzymać sprawy?</h2>
     <p>Wskaż folder na dysku albo na firmowym zasobie sieciowym. Każda sprawa dostanie w nim własny podfolder, a zmiany będą zapisywać się same.</p>
+    <p id="adres-sieciowy" class="kom blad" hidden>Program jest otwarty z adresu sieciowego (\\serwer\…), a Chrome nie pozwala stamtąd zapisywać. Otwórz go z dysku z literą, np. Z:, albo skopiuj folder „Aplikacja” na swój komputer. Folder ze sprawami może zostać na dysku firmowym.</p>
     <p id="brak-folderow" class="kom" hidden>Ta przeglądarka nie obsługuje zapisu w folderze. Użyj Chrome lub Edge.</p>
     <div class="przyciski">
       <button type="button" id="polacz-folder" class="glowny" hidden></button>
@@ -67,26 +68,26 @@
     <h2>Jedna sprawa krok po kroku</h2>
     <ol>
       <li><strong>Upuść pliki klienta</strong> na liście spraw, wszystkie naraz albo cały folder. Aplikacja rozpozna, co jest czym, i zapyta, czy dobrze. Skany „Dane do zgłoszenia” kilku klientów utworzą kilka spraw.</li>
-      <li><strong>Sprawdź odczyt.</strong> Po około minucie zobaczysz dane ze skanu, razem z adresem. Porównaj je z wycinkami i popraw błędy. PESEL i PPE mają cyfrę kontrolną, ale nazwisko, adres i e-mail musisz sprawdzić samodzielnie.</li>
-      <li><strong>Urządzenia.</strong> Wybierz modele z listy. Przy każdym widać, czy jego karta katalogowa dołączy się sama. Jeśli klient ma już fotowoltaikę, dodaj ją przyciskiem „Istniejąca instalacja PV”.</li>
-      <li><strong>Zgłoszenie i podpisy.</strong> Zaznacz, czego dotyczy zgłoszenie, i podaj termin co najmniej 30 dni po wysłaniu.</li>
-      <li><strong>Kontrola i pliki.</strong> Popraw błędy, przejrzyj uwagi i zapisz PDF. Wydrukuj go, zbierz podpisy i zeskanuj.</li>
-      <li><strong>Dodaj skany</strong> podpisanego zgłoszenia i pełnomocnictwa klienta, a potem kliknij „Przygotuj pliki do wysłania”.</li>
-      <li><strong>Wyślij pliki ręcznie</strong> przez formularz na stronie Energi. Aplikacja niczego nie wysyła. Potem zmień status na „Wysłane”.</li>
+      <li><strong>Sprawdź odczyt.</strong> Po około minucie zobaczysz dane ze skanu. Porównaj je z wycinkami i popraw błędy, zwłaszcza w nazwisku, adresie i e-mailu.</li>
+      <li><strong>Uzupełnij dane.</strong> Aplikacja pokaże tylko pola, których nie zna albo które trzeba sprawdzić. Resztę zobaczysz pod „Pokaż wszystkie dane”. Zajrzyj też do zdania „Tego nie ma na skanie” i popraw, jeśli u klienta jest inaczej.</li>
+      <li><strong>Wydrukuj i podpisz.</strong> Przycisk „Drukuj formularz” zapisze PDF i otworzy okno druku. Aplikacja napisze, które strony trzeba podpisać.</li>
+      <li><strong>Wyślij do Energi.</strong> Zeskanuj podpisane dokumenty, upuść je w sprawie i kliknij „Przygotuj pliki do wysłania”. Pliki dołącz ręcznie na stronie Energi, bo aplikacja niczego nie wysyła. Na koniec kliknij „Oznacz jako wysłane”.</li>
     </ol>
     <h2>Co dołącza się samo</h2>
-    <p>Karty katalogowe, pełnomocnictwo firmowe i uprawnienia SEP są w Bibliotece. Dołączają się do każdej sprawy z tym urządzeniem lub osobą. Jeśli czegoś brakuje, dodaj plik raz w kroku „Kontrola i pliki”, a aplikacja go zapamięta. W każdej sprawie dodajesz tylko dokumenty klienta: skan danych, jego pełnomocnictwo i podpisane zgłoszenie.</p>
+    <p>Karty katalogowe, pełnomocnictwo firmowe i uprawnienia SEP są w Bibliotece. Dołączają się do każdej sprawy z tym urządzeniem lub osobą. Jeśli czegoś brakuje, dodaj plik raz w sprawie, a aplikacja go zapamięta. W każdej sprawie dodajesz tylko dokumenty klienta: skan danych, jego pełnomocnictwo i podpisane zgłoszenie.</p>
     <h2>Gdzie są pliki</h2>
     <p>W wybranym folderze każda sprawa ma podfolder w „Sprawy”. Jest w nim formularz PDF, skany w „Pliki” i gotowy komplet w „Do wyslania”. Zapis następuje sam, a jego stan widać obok statusu sprawy. Aby usunąć sprawę, skasuj jej podfolder.</p>
     <h2>Kiedy coś nie działa</h2>
     <dl>
       <dt>Po otwarciu nie widać spraw</dt><dd>Kliknij „Otwórz folder” i zgódź się na edycję plików. Przeglądarka pyta o to ze względów bezpieczeństwa.</dd>
       <dt>Nie da się odczytać skanu</dt><dd>Odczyt działa tylko z drukiem „Dane do zgłoszenia instalacji do OSD”. Zeskanuj całą kartkę prosto i wyraźnie, a jeśli to nie pomoże, przepisz dane ręcznie.</dd>
+      <dt>Okno druku się nie otwiera</dt><dd>Kliknij ikonę drukarki nad podglądem formularza po lewej. Ten sam plik PDF jest też w folderze sprawy.</dd>
       <dt>Nie da się zapisać PDF</dt><dd>Zamknij ten plik w Adobe Acrobat i spróbuj ponownie.</dd>
       <dt>Ktoś zmienił tę samą sprawę</dt><dd>Aplikacja zapyta, którą wersję zostawić. Druga przepadnie, więc najpierw ustalcie, czyja jest nowsza.</dd>
       <dt>Dołącza się zła karta</dt><dd>Usuń ją w Bibliotece i dodaj właściwą. Zmiana obejmie wszystkie sprawy z tym urządzeniem.</dd>
       <dt>Energa zmieniła wzór formularza</dt><dd>Aplikacja wypełnia wzór obowiązujący od 15.07.2026. Nowy wzór trzeba do niej wgrać.</dd>
     </dl>
+    <p class="opis">Odczyt skanów: PaddleOCR i PDF.js (Apache 2.0), ONNX Runtime Web (MIT). Kody pocztowe: GeoNames (CC BY 4.0).</p>
   </section>
 </div>
 
@@ -94,7 +95,7 @@
 <div class="sprawa-gora">
   <button type="button" id="powrot" class="cichy">Lista spraw</button>
   <h2 id="tytul-sprawy">Nowa sprawa</h2>
-  <label>Status <select data-p="obieg.status"></select></label>
+  <span id="status-sprawy" class="znacznik"></span>
   <span id="termin-sprawy" class="znacznik" hidden></span>
   <span id="stan-zapisu" role="status"></span>
   <button type="button" id="zapisz">Zapisz do pliku</button>
@@ -106,8 +107,6 @@
         <button type="button" data-widok="skan" aria-pressed="true">Skan danych</button>
         <button type="button" data-widok="pdf" aria-pressed="false">Wypełniony formularz</button>
       </div>
-      <button type="button" id="czytaj-skan" class="glowny" hidden>Odczytaj dane ze skanu</button>
-      <button type="button" id="otworz-skan">Dodaj pliki</button>
       <button type="button" id="odswiez-pdf" hidden>Odśwież</button>
     </div>
     <div class="podglad-tresc" id="strefa">
@@ -121,16 +120,23 @@
   </section>
 
   <section class="praca">
-    <nav class="kroki" aria-label="Kroki">
-      <button type="button" data-krok="1">Klient <b hidden></b></button>
-      <button type="button" data-krok="2">Urządzenia <b hidden></b></button>
-      <button type="button" data-krok="3">Zgłoszenie i podpisy <b hidden></b></button>
-      <button type="button" data-krok="4">Kontrola i pliki</button>
-      <button type="button" data-krok="5">Przebieg</button>
-    </nav>
-
     <form id="formularz" autocomplete="off" novalidate>
+      <section class="etap" id="etap-1">
+        <header><h2>Pliki klienta</h2><span class="etap-stan"></span></header>
+        <ul id="pliki-klienta" class="zalaczniki"></ul>
+        <div class="przyciski">
+          <button type="button" id="otworz-skan">Dodaj pliki</button>
+          <button type="button" id="czytaj-skan" hidden>Odczytaj dane ze skanu</button>
+        </div>
+      </section>
 
+      <section class="etap" id="etap-2">
+        <header><h2>Uzupełnij dane</h2><span class="etap-stan"></span></header>
+        <div id="czekam">
+          <p class="opis" id="czekam-opis"></p>
+          <button type="button" id="recznie">Wpiszę dane ręcznie</button>
+        </div>
+        <div id="dane">
       <div data-panel="1">
         <fieldset>
           <legend>Klient</legend>
@@ -144,7 +150,7 @@
         </fieldset>
         <fieldset>
           <legend>Adres klienta</legend>
-          <div class="siatka">
+          <div class="siatka" data-razem>
             <label class="pole s1">Kod<input data-p="klient.kod" placeholder="00-000" class="cyfry" list="podp-kody"></label>
             <label class="pole s2">Poczta<input data-p="klient.poczta" placeholder="jeśli inna niż miejscowość" list="podp-miejsca"></label>
             <label class="pole s3">Miejscowość<input data-p="klient.miejscowosc" list="podp-miejsca"></label>
@@ -156,7 +162,7 @@
           <label class="zaznacz"><input type="checkbox" data-p="koresp.taki"> Adres korespondencyjny taki sam</label>
           <div data-gdy="koresp.taki=false" class="siatka"><label class="pole s6">Adres korespondencyjny<input data-p="koresp.adres"></label></div>
           <label class="zaznacz"><input type="checkbox" data-p="lok.taki"> Instalacja pod tym samym adresem</label>
-          <div data-gdy="lok.taki=false" class="siatka">
+          <div data-gdy="lok.taki=false" class="siatka" data-razem>
             <label class="pole s2">Gmina<input data-p="lok.gmina"></label>
             <label class="pole s3">Miejscowość<input data-p="lok.miejscowosc" list="podp-miejsca"></label>
             <label class="pole s1">Kod<input data-p="lok.kod" class="cyfry" list="podp-kody"></label>
@@ -183,20 +189,20 @@
         </fieldset>
       </div>
 
-      <div data-panel="2" hidden>
+      <div data-panel="2">
         <fieldset>
           <legend>Urządzenia</legend>
           <p class="opis">Wpisz też to, co klient już ma. Istniejący falownik zmienia łączną moc i może wymagać integratora.</p>
           <div id="urzadzenia"></div>
           <p class="kom" data-kom="urzadzenia"></p>
-          <div class="dodaj">
+          <div class="dodaj" data-dla="urzadzenia">
             <button type="button" data-dodaj="modul">+ Moduły</button>
             <button type="button" data-dodaj="falownik">+ Falownik</button>
             <button type="button" data-dodaj="magazyn">+ Magazyn</button>
             <button type="button" data-dodaj="istniejaca">+ Istniejąca instalacja PV</button>
           </div>
         </fieldset>
-        <section class="bilans" aria-live="polite">
+        <section class="bilans" aria-live="polite" data-razem>
           <div class="bilans-suma"><span>Łączna moc zainstalowana</span><strong id="b-suma">0,00 kW</strong></div>
           <dl>
             <div><dt>Moduły</dt><dd id="b-pv"></dd></div>
@@ -209,8 +215,8 @@
         </section>
         <fieldset id="sekcja-integrator">
           <legend>Integrator</legend>
-          <p class="opis">Wymagany, bo w instalacji jest więcej niż jeden falownik.</p>
-          <div class="siatka">
+          <p class="opis zawsze">Wymagany, bo w instalacji jest więcej niż jeden falownik.</p>
+          <div class="siatka" data-razem>
             <label class="pole s6">Z biblioteki<select id="wybor-integratora"></select></label>
             <label class="pole s3">Producent<input data-p="integrator.producent"></label>
             <label class="pole s3">Typ lub model<input data-p="integrator.typ"></label>
@@ -223,7 +229,7 @@
         <div id="zalC-lista"></div>
       </div>
 
-      <div data-panel="3" hidden>
+      <div data-panel="3">
         <fieldset>
           <legend>Zgłoszenie</legend>
           <div class="siatka">
@@ -235,7 +241,7 @@
             <p class="kom" data-kom="zgl.dotyczy"></p>
           </div>
           <div class="siatka">
-            <label class="pole s2">Termin rozpoczęcia<input type="date" data-p="zgl.termin"></label>
+            <label class="pole s2">Termin rozpoczęcia<input type="date" data-p="zgl.termin"><small>Co najmniej 30 dni po wysłaniu.</small></label>
             <label class="pole s4">Dotyczy<select data-p="zgl.rozpoczecie"><option value="dostarczanie">dostarczania energii</option><option value="pobor">poboru energii</option></select></label>
             <label class="pole s2">Miejsce to<select data-p="zgl.nieruchomosc"><option value="nieruchomosc">nieruchomość</option><option value="obiekt">obiekt</option><option value="lokal">lokal</option></select></label>
             <label class="pole s2">Klient jest prosumentem<select data-p="zgl.prosument"><option value="tak">tak</option><option value="nie">nie</option></select></label>
@@ -253,7 +259,7 @@
         <fieldset>
           <legend>Osoba zgłaszająca i podpisy</legend>
           <div class="siatka">
-            <label class="pole s6">Z biblioteki<select id="wybor-osoby"></select></label>
+            <label class="pole s6" data-dla="kontakt.nazwa">Z biblioteki<select id="wybor-osoby"></select></label>
             <label class="pole s2">Imię i nazwisko<input data-p="kontakt.nazwa"></label>
             <label class="pole s2">E-mail<input data-p="kontakt.email" type="email"></label>
             <label class="pole s2">Telefon<input data-p="kontakt.tel" class="cyfry"></label>
@@ -265,7 +271,7 @@
         <fieldset>
           <legend>Instalator (Załącznik B)</legend>
           <div class="siatka">
-            <label class="pole s6">Z biblioteki<select id="wybor-instalatora"></select></label>
+            <label class="pole s6" data-dla="instalator.nazwa">Z biblioteki<select id="wybor-instalatora"></select></label>
             <label class="pole s4">Firma<input data-p="instalator.firma"></label>
             <label class="pole s2">PESEL lub NIP<input data-p="instalator.id" class="cyfry"></label>
             <label class="pole s2">Imię i nazwisko<input data-p="instalator.nazwa"></label>
@@ -286,41 +292,51 @@
         </fieldset>
       </div>
 
-      <div data-panel="4" hidden>
-        <section class="blok">
-          <h2>Kontrola</h2>
-          <div id="lista-kontroli"></div>
-        </section>
-        <section class="blok">
-          <h2>1. Formularz do podpisu</h2>
-          <p class="opis">Podpisy odręczne: zgłaszający na str. 6, 8 i 11, instalator na str. 10. Stronę 11 podpisuje się tylko, gdy w instalacji jest magazyn; przy kilku magazynach także strony dodane na końcu. Wzór formularza obowiązuje od 15.07.2026.</p>
-          <button type="button" class="glowny" id="pobierz-pdf">Pobierz PDF do podpisu</button>
-        </section>
-        <section class="blok">
-          <h2>2. Pliki do formularza Energi</h2>
-          <label class="zaznacz"><input type="checkbox" data-p="jedenSkan"> <span id="jeden-skan-opis"></span></label>
-          <ul id="zalaczniki" class="zalaczniki"></ul>
+        </div>
+        <ul id="inne-uwagi"></ul>
+        <div id="podsumowanie">
+          <h3>Już wpisane</h3>
+          <dl id="wpisane"></dl>
+          <p class="opis" id="przyjeto"></p>
+        </div>
+        <button type="button" id="pokaz-wszystko" aria-controls="dane">Pokaż wszystkie dane</button>
+      </section>
+
+      <section class="etap" id="etap-3">
+        <header><h2>Wydrukuj i podpisz</h2><span class="etap-stan"></span></header>
+        <p class="opis" id="podpisy"></p>
+        <p class="kom" id="po-wydruku"></p>
+        <div class="przyciski">
+          <button type="button" class="glowny" id="drukuj">Drukuj formularz</button>
+          <button type="button" class="cichy" id="pobierz-pdf">Tylko zapisz PDF</button>
+        </div>
+      </section>
+
+      <section class="etap" id="etap-4">
+        <header><h2>Wyślij do Energi</h2><span class="etap-stan"></span></header>
+        <p class="opis">Zeskanuj podpisane dokumenty i upuść je w oknie aplikacji. Potem przygotuj pliki i dołącz je na stronie Energi.</p>
+        <ul id="zalaczniki" class="zalaczniki"></ul>
+        <details id="same"><summary></summary><ul id="zalaczniki-same" class="zalaczniki"></ul></details>
+        <label class="zaznacz"><input type="checkbox" data-p="jedenSkan"> <span id="jeden-skan-opis"></span></label>
+        <div class="przyciski">
           <button type="button" class="glowny" id="pobierz-zip">Pobierz komplet (ZIP)</button>
-          <p class="opis" id="opis-plikow"></p>
-          <p class="opis"><a href="https://energa-operator.pl/formularz-zgloszeniowy/pytania-i-reklamacje/mikroinstalacje" target="_blank" rel="noopener noreferrer">Otwórz formularz Energi w nowej karcie</a>. Po wysłaniu zmień status na „Wysłane”.</p>
-        </section>
-      </div>
+          <button type="button" id="wyslane">Oznacz jako wysłane</button>
+        </div>
+        <p class="opis" id="opis-plikow"></p>
+        <p class="opis"><a href="https://energa-operator.pl/formularz-zgloszeniowy/pytania-i-reklamacje/mikroinstalacje" target="_blank" rel="noopener noreferrer">Otwórz formularz Energi w nowej karcie</a></p>
+      </section>
 
-      <div data-panel="5" hidden>
-        <fieldset>
-          <legend>Przebieg sprawy</legend>
-          <p class="opis">Zmień status po wysłaniu zgłoszenia i po każdej odpowiedzi Energi. Terminy pojawią się na liście spraw.</p>
-          <div class="siatka">
-            <label class="pole s3">Status<select data-p="obieg.status"></select></label>
-            <label class="pole s3">Numer sprawy w Enerdze<input data-p="obieg.numer"></label>
-            <label class="pole s3">Data wysłania<input type="date" data-p="obieg.wyslano"></label>
-            <label class="pole s3" data-gdy="obieg.status=uzupelnienie">Uzupełnić do<input type="date" data-p="obieg.terminUzup"></label>
-            <label class="pole s6">Notatki<textarea data-p="obieg.notatki" rows="5"></textarea></label>
-          </div>
-        </fieldset>
-      </div>
-
-      <div class="dalej"><button type="button" id="wstecz">Wstecz</button><button type="button" id="dalej" class="glowny">Dalej</button></div>
+      <details class="etap" id="przebieg">
+        <summary>Status, numer sprawy i notatki</summary>
+        <p class="opis">Zmień status po każdej odpowiedzi Energi. Terminy pojawią się na liście spraw.</p>
+        <div class="siatka">
+          <label class="pole s3">Status<select data-p="obieg.status"></select></label>
+          <label class="pole s3">Numer sprawy w Enerdze<input data-p="obieg.numer"></label>
+          <label class="pole s3">Data wysłania<input type="date" data-p="obieg.wyslano"></label>
+          <label class="pole s3" data-gdy="obieg.status=uzupelnienie">Uzupełnić do<input type="date" data-p="obieg.terminUzup"></label>
+          <label class="pole s6">Notatki<textarea data-p="obieg.notatki" rows="4"></textarea></label>
+        </div>
+      </details>
     </form>
   </section>
 </main>

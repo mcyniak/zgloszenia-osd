@@ -34,7 +34,8 @@ const { DANE, kartka } = require('./kartka.cjs');
     await p.fill('.okno-odczytu [name=nazwa]', 'Łucja Poprawiona'); await p.click('text=Wstaw do sprawy'); await p.waitForFunction(() => /^Wstawiono/.test(document.querySelector('#pasek').textContent));
     assert.deepEqual([await pole('klient.nazwa'), await pole('siec.ppe'), await pole('klient.miejscowosc'), await pole('podpis.miejscowosc')], ['Łucja Poprawiona', DANE.ppe, 'Kamionki', 'Giżycko']);
     await p.screenshot({ path: path.join(out, 'po-wstawieniu.png') });
-    await p.click('[data-krok="2"]'); assert.equal(await p.locator('.urzadzenie').count(), 5);
+    assert.equal(await p.locator('.urzadzenie').count(), 5); assert.equal(await p.locator('.urzadzenie:visible').count(), 1); // pyta tylko o model nowych modułów
+    assert.equal(await pole('integrator.typ'), 'Smart EMS');
     assert.equal(await pole('urzadzenia.3.moc'), '0,31'); assert.equal(await pole('urzadzenia.3.ile'), '20'); assert.equal(await pole('urzadzenia.4.moc'), '5'); assert.equal(await pole('urzadzenia.2.zalC.typFal'), 'hybrydowy');
     await p.screenshot({ path: path.join(out, 'urzadzenia.png') });
 
