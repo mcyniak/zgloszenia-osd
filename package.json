@@ -6,7 +6,7 @@
   "scripts": {
     "szablon": "node narzedzia/przygotuj-szablon.cjs",
     "build": "node narzedzia/build.cjs",
-    "test": "node --test testy/logika.test.cjs testy/biblioteka.test.cjs testy/odczyt.test.cjs",
+    "test": "node --test testy/logika.test.cjs testy/biblioteka.test.cjs testy/odczyt.test.cjs testy/pliki.test.cjs",
     "test:przegladarka": "node testy/przegladarka.cjs",
     "test:odczyt": "node testy/odczyt-przegladarka.cjs"
   },

@@ -65,12 +65,20 @@
 
   const TYPY = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png' };
   const wczytajPliki = async lista => {
-    const out = [];
+    const out = [], zle = [];
     for (const f of lista) {
       const bajty = new Uint8Array(await f.arrayBuffer());
-      if (O.typPliku(bajty)) out.push({ nazwa: f.name, bajty }); else powiedz('Plik „' + f.name + '” nie jest PDF, JPG ani PNG.', true);
+      if (O.typPliku(bajty)) out.push({ nazwa: f.name, bajty }); else zle.push(f.name);
     }
+    if (zle.length) powiedz('Pominięto pliki inne niż PDF, JPG i PNG: ' + zle.join(', '), true);
     return out;
+  };
+  /* Upuszczone pliki, także całe foldery. Uchwyty trzeba pobrać od razu, bo po zdarzeniu lista znika. */
+  const wczytajUpuszczone = async dt => {
+    const pliki = [...dt.files], uchwyty = [...dt.items].filter(i => i.kind === 'file').map(i => i.getAsFileSystemHandle?.()), out = [];
+    const zbierz = async h => { if (h.kind === 'file') out.push(await h.getFile()); else for await (const x of h.values()) await zbierz(x); };
+    for (const [i, u] of uchwyty.entries()) { const h = await Promise.resolve(u).catch(() => null); if (h) await zbierz(h); else if (pliki[i]) out.push(pliki[i]); }
+    return wczytajPliki(out.filter(f => !/^(\.|~\$|thumbs\.db$|desktop\.ini$)/i.test(f.name)));
   };
   const wybierzPliki = () => new Promise(ok => {
     const i = el('input', { type: 'file', multiple: true, accept: '.pdf,.jpg,.jpeg,.png', hidden: true, id: 'wybor-plikow' });
@@ -85,5 +93,5 @@
     setTimeout(() => URL.revokeObjectURL(u), 60000);
   };
 
-  O.ui = { $, $$, el, guzik, wybor, zPrzecinkiem, powiedz, pasekDomyslny, zajety, zapytaj, okno, TYPY, wczytajPliki, wybierzPliki, pokazPlik };
+  O.ui = { $, $$, el, guzik, wybor, zPrzecinkiem, powiedz, pasekDomyslny, zajety, zapytaj, okno, TYPY, wczytajPliki, wczytajUpuszczone, wybierzPliki, pokazPlik };
 })(globalThis);

@@ -152,6 +152,18 @@ dialog h2 { margin: 0 0 14px; font-size: 18px; }
 dialog menu { margin-top: 18px !important; }
 dialog p { margin: 0 0 16px; } dialog menu { display: flex; justify-content: flex-end; gap: 8px; margin: 0; padding: 0; }
 
+.wrzutnia { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; border-style: dashed; border-color: var(--linia-pola); }
+.wrzutnia > div { flex: 1 1 380px; }
+.wrzutnia p { margin: 0; max-width: 75ch; color: var(--cichy); }
+.wrzutnia.upusc { outline: 3px dashed var(--akcent); outline-offset: -3px; }
+.wrzucone { margin: 0; padding: 0; list-style: none; }
+.wrzucone li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 290px); gap: 2px 14px; align-items: center; padding: 9px 0; border-top: 1px solid var(--linia); }
+.wrzucone .odnosnik { text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.wrzucone select { min-height: 36px; width: 100%; }
+.wrzucone .kom { grid-column: 1 / -1; margin: 0; }
+.karta-info { grid-column: 1 / -1; margin: 0; font-size: 13.5px; color: var(--cichy); }
+.karta-info.jest { color: var(--ok); }
+
 .okno-odczytu { width: min(860px, calc(100vw - 32px)); padding: 20px 20px 0; }
 .okno-odczytu h3 { margin: 20px 0 4px; font-size: 16px; }
 .odczyt { padding: 12px 0; border-top: 1px solid var(--linia); }
@@ -169,7 +181,7 @@ dialog p { margin: 0 0 16px; } dialog menu { display: flex; justify-content: fle
   form#formularz { overflow: visible; }
 }
 @media (max-width: 560px) {
-  .siatka, .urzadzenie, .urzadzenie .dol, .filtry { grid-template-columns: minmax(0, 1fr); }
+  .siatka, .urzadzenie, .urzadzenie .dol, .filtry, .wrzucone li { grid-template-columns: minmax(0, 1fr); }
   .siatka > * { grid-column: auto; }
   .urzadzenie .usun { margin-top: 0; }
 }

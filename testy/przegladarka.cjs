@@ -2,7 +2,7 @@
 // node testy/przegladarka.cjs <katalog na zrzuty i pobrane pliki>
 const { chromium } = require('playwright-core'), path = require('path'), fs = require('fs'), http = require('http'), assert = require('node:assert/strict');
 const { pathToFileURL } = require('url'), { PDFDocument } = require('pdf-lib');
-const out = process.argv[2], html = path.join(__dirname, '../dist/Zgloszenia-OSD.html');
+const out = process.argv[2], html = path.join(__dirname, '../dist/Zgloszenia-OSD.html'), modele = path.join(__dirname, '../dist/odczyt.js');
 const PROFIL = { pelnomocnicy: ['Anna Przykładowa'], kontakt: { nazwa: 'Anna Przykładowa', email: 'biuro@example.com', tel: '500100200' }, instalator: { firma: 'Firma Testowa', nazwa: 'Jan Próbny', id: '1234563218', nr: '1', kod: '00-001', miejscowosc: 'Testowo', tel: '500100200', email: 'biuro@example.com', dozor: 'D1/0', eksploatacja: 'E1/0', wazneDo: '2031-01-01' } };
 const zaDni = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 
@@ -40,7 +40,7 @@ const sledz = p => {
   const bledy = [], siec = [];
   p.on('pageerror', e => bledy.push(e.message));
   p.on('console', m => m.type() === 'error' && !/profil-firmy\.js|favicon/.test(m.text() + m.location().url) && bledy.push(m.text()));
-  p.on('request', r => /^https?:/.test(r.url()) && !/^http:\/\/localhost:\d+\/(app\.html|profil-firmy\.js|favicon\.ico)$/.test(r.url()) && siec.push(r.url()));
+  p.on('request', r => /^https?:/.test(r.url()) && !/^http:\/\/localhost:\d+\/(app\.html|odczyt\.js|profil-firmy\.js|favicon\.ico)$/.test(r.url()) && siec.push(r.url()));
   return () => { assert.deepEqual(siec, [], 'połączenia sieciowe'); assert.deepEqual(bledy, [], 'błędy strony'); };
 };
 
@@ -78,8 +78,8 @@ const bezFolderu = async (b, skan) => {
 };
 
 /* B. Praca w folderze. Prawdziwego okna wyboru nie da się obsłużyć w teście, więc zastępuje je folder w pamięci przeglądarki o tym samym interfejsie. */
-const wFolderze = async (b, skan) => {
-  const serwer = http.createServer((q, r) => (q.url === '/app.html' ? r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(fs.readFileSync(html)) : r.writeHead(404).end())).listen(0);
+const wFolderze = async (b, skan, skan2) => {
+  const serwer = http.createServer((q, r) => (q.url === '/app.html' ? r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(fs.readFileSync(html, 'utf8').replace('blob: file:;', "blob: file: 'self';")) : q.url === '/odczyt.js' ? r.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }).end(fs.readFileSync(modele)) : r.writeHead(404).end())).listen(0);
   const c = await b.newContext({ viewport: { width: 1440, height: 900 } }), url = 'http://localhost:' + serwer.address().port + '/app.html';
   await c.addInitScript(x => { globalThis.PROFIL_FIRMY = x; globalThis.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Zgloszenia testowe', { create: true }); const q = FileSystemHandle.prototype.queryPermission; FileSystemHandle.prototype.queryPermission = function (o) { return sessionStorage.getItem('pytaj') ? Promise.resolve('prompt') : q.call(this, o); }; }, PROFIL);
   const p = await c.newPage(), koniec = sledz(p), h = pomocnicy(p);
@@ -112,7 +112,7 @@ const wFolderze = async (b, skan) => {
   await h.zrzut('B1_biblioteka');
 
   // Sprawa zapisuje się sama
-  await p.click('#nowa'); await h.pliki(() => p.click('#otworz-skan'), skan); await p.waitForSelector('#ramka-skan:visible');
+  await p.click('#nowa'); await h.pliki(() => p.click('#otworz-skan'), skan2); await p.selectOption('.wrzucone select', 'skan'); await p.click('text=Dodaj do sprawy'); await p.waitForSelector('#ramka-skan:visible');
   await h.klient('Łucja Testowa-Żak'); await h.urzadzenia(); await h.zgloszenie();
   await p.waitForFunction(() => /^Zapisano \d/.test(document.querySelector('#stan-zapisu').textContent));
   await h.krok(4); await h.zrzut('B2_kontrola');
@@ -167,7 +167,7 @@ const wFolderze = async (b, skan) => {
 
 (async () => {
   fs.mkdirSync(out, { recursive: true });
-  const d = await PDFDocument.create(); d.addPage(); const skan = path.join(out, 'skan.pdf'); fs.writeFileSync(skan, await d.save());
+  const d = await PDFDocument.create(); d.addPage(); const skan = path.join(out, 'skan.pdf'); fs.writeFileSync(skan, await d.save()); d.addPage(); const skan2 = path.join(out, 'skan2.pdf'); fs.writeFileSync(skan2, await d.save());
   const b = await chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch({ channel: 'msedge' }));
-  try { await bezFolderu(b, skan); console.log('OK: bez folderu'); await wFolderze(b, skan); console.log('OK: w folderze'); } finally { await b.close(); }
+  try { await bezFolderu(b, skan); console.log('OK: bez folderu'); await wFolderze(b, skan, skan2); console.log('OK: w folderze'); } finally { await b.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

@@ -137,6 +137,15 @@
       return n;
     },
     plikBiblioteki: n => bajty('Biblioteka/Pliki/' + n),
+    /* Nazwa pliku z biblioteki o tej samej treści albo null */
+    async wBibliotece(dane) {
+      for await (const [n, h] of (await katalog('Biblioteka/Pliki', true)).entries()) {
+        if (h.kind !== 'file') continue;
+        const f = await h.getFile();
+        if (f.size === dane.length && new Uint8Array(await f.arrayBuffer()).every((x, i) => x === dane[i])) return n;
+      }
+      return null;
+    },
     usunZBiblioteki: n => usun('Biblioteka/Pliki/' + n),
   };
 })(globalThis);

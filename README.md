@@ -6,15 +6,16 @@ Aplikacja w jednym pliku HTML. Działa w Chrome lub Edge bez internetu, serwera 
 
 1. Otwórz `dist/Zgloszenia-OSD.html`. Obok powinien leżeć `profil-firmy.js`, z którego przy pierwszym uruchomieniu powstaje Biblioteka.
 2. Kliknij **Wybierz folder** i wskaż miejsce na sprawy, np. zasób sieciowy. Przeglądarka blokuje foldery systemowe, m.in. AppData.
-3. W **Bibliotece** dodaj raz: pełnomocnictwo firmowe, uprawnienia SEP i karty katalogowe. Dołączą się do każdej pasującej sprawy.
+3. Upuść na listę spraw pliki klienta, kilka naraz albo cały folder. Aplikacja rozpozna, co jest czym, i poprosi o potwierdzenie. Skany „Dane do zgłoszenia” kilku klientów utworzą kilka spraw, które odczytają się po kolei.
+4. Karty katalogowe, pełnomocnictwo firmowe i uprawnienia SEP dodaje się raz, w sprawie albo w **Bibliotece**. Potem dołączają się same do każdej pasującej sprawy.
 
 Przeglądarka pamięta folder, ale po ponownym otwarciu może poprosić o zgodę jednym kliknięciem.
 
 ## Odczyt skanu
 
-**Odczytaj dane ze skanu** czyta druk „Dane do zgłoszenia instalacji do OSD” wypełniony odręcznie. Trwa to około minuty i działa bez internetu: modele są w pliku `odczyt.js` obok aplikacji, a skan nie opuszcza komputera. Każdą wartość trzeba porównać z wycinkiem skanu i zatwierdzić. PPE i PESEL sprawdza cyfra kontrolna, nazwy miejscowości lista kodów pocztowych. Nazwisko i e-mail często wymagają poprawki.
+Po dodaniu skanu aplikacja sama czyta druk „Dane do zgłoszenia instalacji do OSD” wypełniony odręcznie. Trwa to około minuty i działa bez internetu: modele są w pliku `odczyt.js` obok aplikacji, a skan nie opuszcza komputera. Każdą wartość trzeba porównać z wycinkiem skanu i zatwierdzić. PPE i PESEL sprawdza cyfra kontrolna, nazwy miejscowości lista kodów pocztowych. Nazwisko i e-mail często wymagają poprawki.
 
-Bez `odczyt.js` reszta aplikacji działa normalnie.
+Bez `odczyt.js` reszta aplikacji działa normalnie, a wrzucone pliki rozpoznaje tylko po nazwie. Przy ręcznym wpisywaniu adresu kod podpowiada miejscowości, a miejscowość kody.
 
 ## Układ folderu
 
@@ -37,6 +38,8 @@ Sprawę usuwa się, kasując jej folder. Gdy dwie osoby zmienią tę samą spraw
 | `src/pdf.js` | wypełnianie formularza, scalanie skanów, ZIP |
 | `src/odczyt.js` | położenie pól na druku, wybór i sprawdzanie odczytanych wartości |
 | `src/ocr.js`, `odczyt-okno.js` | rozpoznawanie pisma w wątkach, okno sprawdzania |
+| `src/pliki.js` | rozpoznawanie, czym jest wrzucony plik |
+| `src/adresy.js` | podpowiadanie kodów i miejscowości |
 | `src/folder.js` | zapis w folderze |
 | `src/app.js`, `biblioteka.js`, `ui.js` | interfejs |
 | `szablon/` | pusty formularz Energi, wersja od 15.07.2026 |
@@ -50,6 +53,7 @@ npm run build                              # składa dist/Zgloszenia-OSD.html
 node narzedzia/wydaj.cjs "<folder roboczy>"  # aktualizuje aplikację w folderze, nie rusza spraw
 node testy/przegladarka.cjs <katalog>      # przejście w przeglądarce, fikcyjne dane
 node testy/odczyt-przegladarka.cjs <katalog> # odczyt zmyślonego skanu
+node testy/wrzucanie-przegladarka.cjs <katalog> # wiele plików naraz, zapamiętywanie kart, adres; katalog poza AppData
 ```
 
 Nowa wersja formularza: `node narzedzia/przygotuj-szablon.cjs "<plik.pdf>"`, potem testy. Jeśli Energa zmieni nazwy pól, trzeba poprawić `mapa()` w `logika.js`.

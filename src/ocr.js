@@ -165,6 +165,48 @@
     return k;
   };
 
+  /* Tekst drukowany ze strony skanu i to, czy jest to druk „Dane do zgłoszenia” */
+  const tekstSkanu = async (s, bajty) => {
+    let naj = { tekst: '', druk: false, ile: 0 };
+    for (const strona of (await strony(s, bajty)).slice(0, 3)) {
+      const obraz = await strona();
+      for (const ile of obraz.width > obraz.height ? [1, 3] : [0, 2]) {
+        const c = obroc(obraz, ile), linie = (await znajdzLinie(s, c)).filter(l => l.x1 - l.x > c.width * 0.04 && l.gr > c.width * 0.004).sort((a, b) => a.y - b.y).slice(0, 45);
+        const l = (await Promise.all(linie.map(async l => {
+          const wys = l.gr * 1.9, dl = Math.min(l.x1 - l.x + l.gr, wys * 14), [k, x] = plotno(dl, wys);
+          x.drawImage(c, l.x - l.gr * 0.45, l.y - wys / 2, dl, wys, 0, 0, dl, wys);
+          return czytaj(s, k, 'druk');
+        }))).filter(x => x.pewnosc > 0.8).map(x => x.tekst), tekst = l.join('\n');
+        if (new Set(l.map(ktoryNapis).filter(n => n >= 0)).size >= 8) return { tekst, druk: true };
+        if (tekst.length > naj.ile) naj = { tekst, druk: false, ile: tekst.length };
+        if (tekst.length > 150) return naj;
+      }
+    }
+    return naj;
+  };
+  /* [{ bajty }] -> [{ tekst, druk, zKomputera }]; zKomputera = plik ma tekst, więc nie jest skanem */
+  O.trescPlikow = async (lista, postep = () => {}) => {
+    postep('Sprawdzam, co jest w plikach…');
+    await oddech();
+    const s = await uruchom(), out = [];
+    try {
+      for (const { bajty } of lista) {
+        postep('Sprawdzam plik ' + (out.length + 1) + ' z ' + lista.length + '…');
+        await oddech();
+        let w = { tekst: '', druk: false };
+        try {
+          if (O.typPliku(bajty) === 'pdf') {
+            const doc = await s.pdfjs.getDocument({ data: bajty.slice(), isEvalSupported: false, disableFontFace: true, verbosity: 0 }).promise;
+            for (let n = 1; n <= Math.min(doc.numPages, 3); n++) w.tekst += (await (await doc.getPage(n)).getTextContent()).items.map(x => x.str).join(' ') + '\n';
+          }
+          if (w.tekst.replace(/\s/g, '').length > 80) w.zKomputera = true; else w = await tekstSkanu(s, bajty);
+        } catch (e) { console.warn(e); } // nieczytelny plik człowiek przypisze sam
+        out.push(w);
+      }
+    } finally { s.zamknij(); }
+    return out;
+  };
+
   /* bajty skanu -> { pola, obrazy, odczyty } albo błąd ze zrozumiałym opisem */
   O.odczytajSkan = async (bajty, postep = () => {}) => {
     postep('Uruchamiam odczyt…');
