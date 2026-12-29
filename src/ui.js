@@ -11,10 +11,10 @@
   const powiedz = (tekst, zly = false, czas = 6000) => {
     const p = $('#pasek');
     clearTimeout(zegar);
-    p.textContent = tekst; p.hidden = false; p.classList.toggle('zly', zly);
+    p.textContent = tekst; p.hidden = false; p.classList.toggle('zly', zly); p.classList.toggle('dymek', !!czas); // chwilowe na dole, stałe pod paskiem górnym
     if (czas) zegar = setTimeout(() => domyslny(), czas);
   };
-  const pasekDomyslny = fn => { domyslny = () => { clearTimeout(zegar); $('#pasek').classList.remove('zly'); fn(); }; domyslny(); };
+  const pasekDomyslny = fn => { domyslny = () => { clearTimeout(zegar); $('#pasek').classList.remove('zly', 'dymek'); fn(); }; domyslny(); };
   /* Uruchamia pracę, blokuje przycisk i pokazuje błąd zamiast gubić go w konsoli */
   const zajety = async (g2, praca) => {
     if (g2) g2.disabled = true;

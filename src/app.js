@@ -97,6 +97,7 @@
   });
   const pokazEkran = e => {
     ekran = e;
+    document.body.classList.toggle('w-sprawie', e === 'sprawa');
     for (const x of ['sprawy', 'biblioteka', 'pomoc', 'sprawa']) $('#ekran-' + x).hidden = x !== e;
     $$('[data-ekran]').forEach(b => { if (b.dataset.ekran === e) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     ustawPasek();
@@ -110,7 +111,7 @@
   };
   const wczytajBiblioteke = async () => { bib = (F.podlaczony && (await F.biblioteka())) || O.pustaBiblioteka(profilFirmy); O.ustawKatalog(bib); };
   const rysujBib = async () => {
-    const m = $('#ekran-biblioteka');
+    const m = $('#biblioteka-tresc');
     if (!F.podlaczony) return m.replaceChildren(el('section', { className: 'blok powitanie' }, el('h2', { textContent: 'Biblioteka potrzebuje folderu' }), el('p', { textContent: 'Karty katalogowe, pełnomocnictwa i uprawnienia są przechowywane razem ze sprawami. Najpierw wskaż folder.' }), guzik('Przejdź do wyboru folderu', () => idzEkran('sprawy'), 'glowny')));
     await zajety(null, wczytajBiblioteke);
     O.rysujBiblioteke(m, { bib: () => bib, zmien: async fn => { bib = await F.zmienBiblioteke(O.pustaBiblioteka(profilFirmy), fn); O.ustawKatalog(bib); } });
@@ -145,7 +146,7 @@
     $('#tabela-spraw').replaceChildren(...l.map(x => {
       if (x.blad) return el('tr', {}, el('td', { colSpan: 6 }, el('span', { className: 'znacznik zle', textContent: 'nie da się odczytać' }), ' ' + x.id));
       const o = STAN_ODCZYTU[odczyty.get(x.id)?.stan], otworz = guzik(x.s.klient.nazwa || (x.skan ? 'Bez nazwiska: ' + x.skan : 'Bez nazwy'), e => zajety(e.currentTarget, () => otworzSprawe(x.id)), 'odnosnik'), t = x.termin;
-      return el('tr', {}, el('td', {}, otworz, o && [' ', el('span', { className: 'znacznik ' + o[1], textContent: o[0] })]), el('td', { textContent: x.s.klient.miejscowosc }), el('td', {}, el('span', { className: 'znacznik st-' + x.s.obieg.status, textContent: NAZWA_STATUSU[x.s.obieg.status] })),
+      return el('tr', { className: 'klikalny', onclick: e => { if (!e.target.closest('button')) otworz.click(); } }, el('td', {}, otworz, o && [' ', el('span', { className: 'znacznik ' + o[1], textContent: o[0] })]), el('td', { textContent: x.s.klient.miejscowosc }), el('td', {}, el('span', { className: 'znacznik st-' + x.s.obieg.status, textContent: NAZWA_STATUSU[x.s.obieg.status] })),
         el('td', {}, t ? [t.tekst + ' ', el('span', { className: t.poTerminie ? 'znacznik zle' : t.blisko ? 'znacznik blisko' : '', textContent: O.dataPL(t.data) })] : '–'),
         el('td', { className: 'cyfry', textContent: x.moc ? O.kw(x.moc) + ' kW' : '–' }), el('td', { textContent: x.zapisano ? new Date(x.zapisano).toLocaleDateString('pl-PL') : '' }));
     }));
@@ -287,7 +288,7 @@
     });
 
     // Komunikaty przy polach. Samo „Uzupełnij” przy pustym polu pojawia się dopiero po dotknięciu pola albo próbie wydruku.
-    const naPole = new Map(), pusta = v => v === '' || v === undefined || (Array.isArray(v) && !v.length && v !== S.urzadzenia);
+    const naPole = new Map(), pusta = v => v === '' || v === undefined || v === false || (Array.isArray(v) && !v.length && v !== S.urzadzenia);
     for (const u of uwagi) if (!naPole.has(u.pole)) naPole.set(u.pole, u);
     const pokaz = u => u && (wszystkieBledy || dotkniete.has(u.pole) || u.krok === 5 || u.pole === 'lacznie' || !pusta(czytaj(u.pole)) || (u.poziom === 'uwaga' && !wszystko && !/^potw\.(dane|osd|podpis)$/.test(u.pole)));
     const wstaw = (kom, u) => { const jest = pokaz(u); kom.textContent = jest ? u.tekst : ''; kom.classList.toggle('blad', !!jest && u.poziom === 'blad'); return jest; };
@@ -315,6 +316,8 @@
     $$('fieldset', dane).forEach(s => s.classList.toggle('schowane', ![...widac].some(j => s.contains(j))));
     dane.classList.toggle('tylko-braki', !wszystko);
     dane.hidden = czeka; $('#czekam').hidden = !czeka; $('#pokaz-wszystko').hidden = czeka; $('#podsumowanie').hidden = czeka || wszystko;
+    const sekcje = [...$$('fieldset, .bilans', dane), $('#podsumowanie')], pierwsza = sekcje.find(s => !s.classList.contains('schowane') && !s.hidden);
+    sekcje.forEach(s => s.classList.toggle('pierwszy', s === pierwsza)); // bez podwójnej linii pod nagłówkiem
     $('#pokaz-wszystko').textContent = wszystko ? 'Pokaż tylko to, czego brakuje' : 'Pokaż wszystkie dane'; $('#pokaz-wszystko').setAttribute('aria-expanded', wszystko);
     $('#inne-uwagi').replaceChildren(...(czeka ? [] : nasze.filter(u => !znane.has(u.pole)).map(u => el('li', { className: 'kom' + (u.poziom === 'blad' ? ' blad' : ''), textContent: u.tekst })))); // żeby nic nie przepadło, gdy uwaga nie ma swojego pola
     $('#czekam-opis').textContent = { czeka: 'Skan czeka w kolejce do odczytu. Dane pojawią się same.', czyta: 'Odczytuję skan. Potrwa to około minuty, a potem sprawdzisz dane.', gotowy: 'Skan jest odczytany. Kliknij „Sprawdź odczyt” wyżej.' }[zadanie?.stan]

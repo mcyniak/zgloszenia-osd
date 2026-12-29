@@ -8,6 +8,9 @@ const wstaw = (h, znacznik, tresc) => {
 };
 let h = czytaj('src/index.html');
 h = wstaw(h, '/*STYL*/', czytaj('src/styl.css'));
+// Czcionka i logo z src/zasoby jako data:, żeby aplikacja nadal była jednym plikiem
+const TYPY = { '.woff2': 'font/woff2', '.png': 'image/png' }, zasob = n => 'data:' + TYPY[path.extname(n)] + ';base64,' + czytaj('src/zasoby/' + n, 'base64');
+h = h.replace(/zasoby\/([\w-]+\.(?:woff2|png))/g, (_, n) => zasob(n));
 h = wstaw(h, '/*SZABLON*/', czytaj('szablon/energa-2026-07-15.pdf', 'base64'));
 h = wstaw(h, '/*CZCIONKA*/', czytaj('node_modules/@expo-google-fonts/pt-sans-narrow/400Regular/PTSansNarrow_400Regular.ttf', 'base64'));
 h = wstaw(h, '/*KODY*/', czytaj('modele/kody.txt').trim());

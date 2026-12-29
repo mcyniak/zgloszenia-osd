@@ -11,6 +11,12 @@
         ],
         "createdAt": "2026-12-28T13:06:27.579Z",
         "reason": "Claude: false positive, step tabs set border-radius: 0, so the 3px active-tab underline has no rounded corners"
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-29T22:59:28.450Z",
+        "reason": "Same typeface as Protokoly Varmero and the other FlexiPower tools, requested by the user"
       }
     ]
   }
